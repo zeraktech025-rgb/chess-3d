@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>شەترەنجی 3D</title>
-<meta name="claude:search" content="A playable 3D chess game with a Kurdish Sorani interface. Play against the computer at three levels, with two people on one screen, or online with a friend through a six-digit room code, turn the board by dragging, and switch between six full-screen color themes, each with its own piece colors in marble, wood or gold. The bishops are carved elephants, on a floating tiled board. Also known as shatranj, chess, شەترەنج.">
+<meta name="claude:search" content="A playable 3D chess game with a Kurdish Sorani interface. Play timed games of 3, 5 or 10 minutes, earn points and climb seven ranks. Play against the computer at three levels, with two people on one screen, or online with a friend through a six-digit room code, turn the board by dragging, and switch between six full-screen color themes, each with its own piece colors in marble, wood or gold. The bishops are carved elephants, on a floating tiled board. Also known as shatranj, chess, شەترەنج.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap">
 <style>
@@ -27,14 +27,20 @@ h1{margin:0;font-size:26px;font-weight:800;line-height:1.3}
 .cap{display:flex;align-items:center;gap:1px;height:26px;font-size:14px}
 .cap svg{width:19px;height:22px;margin-inline-end:-4px}
 .cap b{margin-inline-start:10px}
+.bar{display:flex;align-items:center;gap:10px;height:36px}.bar .cap{flex:1}
+.bar time{direction:ltr;min-width:74px;text-align:center;background:var(--chip);border-radius:10px;font-size:20px;font-weight:800;line-height:32px;font-variant-numeric:tabular-nums;opacity:.75}
+.bar time.on{background:var(--acc);color:#1b1b1b;opacity:1}.bar time.low{background:#d3202c;color:#fff;opacity:1}
+.sub{display:flex;align-items:center;gap:12px;height:40px}.sub #moves{flex:1}
+#bRank{display:flex;align-items:center;gap:5px;flex:none;min-height:36px;padding:0 12px 0 14px;border-radius:99px;background:var(--chip);font-size:14px;font-weight:600}
+#bRank svg{width:20px;height:22px}
 .cap span{margin-inline-end:8px;opacity:.85}
 #moves{direction:ltr;display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;height:26px;font-size:14px;white-space:nowrap}
 #moves span{flex:none}#moves i{font-style:normal;opacity:.65;margin-right:4px}
 </style>
 <header>
   <div class="top"><h1>شەترەنج</h1><div id="status" role="status">ئامادە دەکرێت…</div></div>
-  <div id="moves" aria-label="جووڵەکان"></div>
-  <div class="cap" id="capTop"></div>
+  <div class="sub"><button id="bRank" aria-label="پلەی من"></button><div id="moves" aria-label="جووڵەکان"></div></div>
+  <div class="bar"><div class="cap" id="capTop"></div><time id="ckTop"></time></div>
 </header>
 <style>
 main{flex:1;min-height:0;position:relative}
@@ -56,7 +62,7 @@ footer{flex:none;width:100%;max-width:1100px;margin:auto;padding:0 16px 12px}
 @media(max-width:700px){#themes,.tools{max-width:none;flex-basis:100%}}
 </style>
 <footer>
-  <div class="cap" id="capBot"></div>
+  <div class="bar"><div class="cap" id="capBot"></div><time id="ckBot"></time></div>
   <div class="dock">
     <div id="themes" role="group" aria-label="ڕەنگی شاشە"></div>
     <div class="tools">
@@ -69,7 +75,7 @@ footer{flex:none;width:100%;max-width:1100px;margin:auto;padding:0 16px 12px}
   </div>
 </footer>
 <style>
-.veil{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;overflow:auto;z-index:5}
+.veil{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;justify-items:center;align-items:safe center;padding:16px;overflow:auto;z-index:5}
 .sheet{background:var(--sheet);border-radius:26px;padding:22px;width:min(400px,100%);box-shadow:0 24px 60px rgba(0,0,0,.4)}
 .sheet h2{margin:0 0 6px;font-size:24px;line-height:1.35}
 .sheet p{margin:0 0 14px}
@@ -86,6 +92,10 @@ fieldset{border:0;padding:0;margin:0 0 14px}legend{padding:0 0 6px;font-weight:6
 #code{width:100%;min-height:54px;border-radius:14px;border:2px solid var(--chip);background:var(--chip);color:inherit;font:800 26px/1 Vazirmatn,sans-serif;letter-spacing:.2em;text-align:center}
 #codeErr{margin:6px 0 0;font-size:14px;font-weight:600}#codeErr:empty{display:none}
 #big{font-size:46px;font-weight:800;letter-spacing:.14em;text-align:center;background:var(--chip);border-radius:18px;line-height:1.7;margin-bottom:12px;user-select:all}
+#gain{font-size:30px;font-weight:800;margin:0 0 4px}#gain:empty{display:none}
+.prog{height:12px;border-radius:9px;background:var(--chip);overflow:hidden;margin:6px 0}.prog i{display:block;height:100%;background:var(--acc);border-radius:9px;transition:width .8s}
+.sheet small{display:block;font-size:14px;opacity:.85}
+#ladder{list-style:none;margin:14px 0;padding:0}#ladder li{display:flex;align-items:center;gap:10px;padding:4px 10px;border-radius:12px}#ladder li span{margin-inline-start:auto;font-variant-numeric:tabular-nums}#ladder li.now{background:var(--acc);color:#1b1b1b;font-weight:800}#ladder svg{width:26px;height:28px}
 #pick{display:flex;gap:8px}#pick button{flex:1;background:var(--chip);border-radius:16px;padding:12px 2px;font-weight:600}
 #pick svg{width:44px;height:48px;display:block;margin:auto}
 </style>
@@ -106,6 +116,10 @@ fieldset{border:0;padding:0;margin:0 0 14px}legend{padding:0 0 6px;font-weight:6
   <fieldset id="meOpts"><legend>داشەکانی تۆ</legend><div class="seg">
     <label><input type="radio" name="me" id="sW" value="1"><span>سپی</span></label>
     <label><input type="radio" name="me" id="sB" value="-1"><span>ڕەش</span></label></div></fieldset>
+  <fieldset id="timeOpts"><legend>کات بۆ هەر یاریزانێک</legend><div class="seg">
+    <label><input type="radio" name="time" id="c3" value="3"><span>٣ دەقە</span></label>
+    <label><input type="radio" name="time" id="c5" value="5"><span>٥ دەقە</span></label>
+    <label><input type="radio" name="time" id="c10" value="10"><span>١٠ دەقە</span></label></div></fieldset>
   <fieldset id="twoOpts"><legend>سووڕانی تەختە دوای هەر جووڵەیەک</legend><div class="seg">
     <label><input type="radio" name="turn" id="t1" value="1"><span>بسووڕێتەوە</span></label>
     <label><input type="radio" name="turn" id="t0" value="0"><span>نەسووڕێتەوە</span></label></div></fieldset>
@@ -115,8 +129,11 @@ fieldset{border:0;padding:0;margin:0 0 14px}legend{padding:0 0 6px;font-weight:6
   <p id="pNet">ئەم کۆدە بۆ هاوڕێکەت بنێرە:</p><div id="big" dir="ltr"></div><p id="nNet" role="status"></p>
   <div class="row"><button class="go" id="cpNet">کۆپیکردن</button><button id="xNet">داخستن</button></div></div></div>
 <div class="veil" id="dRes" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tRes"><h2 id="tRes">واز لەم یارییە دەهێنیت؟</h2><p>هاوڕێکەت دەبێتە براوە.</p><div class="row"><button id="yRes">واز دەهێنم</button><button class="go" id="xRes">بەردەوام دەبم</button></div></div></div>
+<div class="veil" id="dRank" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tRank"><h2 id="tRank"></h2><div id="rkNow"></div><ol id="ladder"></ol>
+  <small>بردنەوە: ئاسان ١٠، مامناوەند ٢٠، قورس ٤٠، ئۆنلاین ٣٠ پۆینت. یەکسان نیوەی ئەوەیە و دۆڕانیش ٣ پۆینت. ئەگەر «گەڕانەوە» بەکاربهێنیت، تەنها ٣ پۆینت وەردەگریت. یاری یەک شاشە پۆینتی نییە.</small>
+  <div class="row"><button class="go" id="xRank">باشە</button></div></div></div>
 <div class="veil" id="dPro" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tPro"><h2 id="tPro">سەربازەکەت ببێتە چی؟</h2><div id="pick"></div></div></div>
-<div class="veil" id="dEnd" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tEnd"><h2 id="tEnd"></h2><p id="pEnd"></p><div class="row"><button class="go" id="again">دووبارە یاری بکە</button><button id="xEnd">بینینی تەختە</button></div></div></div>
+<div class="veil" id="dEnd" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tEnd"><h2 id="tEnd"></h2><p id="pEnd"></p><p id="gain"></p><div id="after"></div><div class="row"><button class="go" id="again">دووبارە یاری بکە</button><button id="xEnd">بینینی تەختە</button></div></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -173,9 +190,9 @@ function Engine(){
       let v;if(!any)v=-ab(d-1,-b,-a,ply+1);else{v=-ab(d-1,-a-1,-a,ply+1);if(v>a&&v<b)v=-ab(d-1,-b,-a,ply+1)}
       undo();any=true;if(v>a){a=v;if(a>=b){if(!B[m>>7&127]){kill[ply]=m;hist[m&16383]=(hist[m&16383]||0)+d*d}return a}}}
     return any?a:c?-1e5+ply:0}
-  function think(level){const seen={};const ms=st.map(x=>x[0]);while(st.length)undo();for(const m of ms){seen[key()]=1;make(m)}seen[key()]=1;
+  function think(level,ms0){const seen={};const ms=st.map(x=>x[0]);while(st.length)undo();for(const m of ms){seen[key()]=1;make(m)}seen[key()]=1;
     const root=legal(),rep=new Set;for(const m of root){make(m);if(seen[key()])rep.add(m);undo()}
-    const depth=[0,1,2,20][level],noise=[0,130,24,6][level];nodes=0;stop=performance.now()+[0,1500,1500,1800][level];hist={};kill=[];pvm=0;
+    const depth=[0,1,2,20][level],noise=[0,130,24,6][level];nodes=0;stop=performance.now()+Math.max(40,Math.min([0,1500,1500,1800][level],(ms0||1e9)/25));hist={};kill=[];pvm=0;
     const jit=new Map(root.map(m=>[m,Math.random()*noise]));let best=root[0];const base=ms.length;
     try{for(let d=1;d<=depth;d++){let a=-1e9,bm=0;for(const m of order([...root],0)){make(m);let v;if(rep.has(m))v=0;else v=-ab(d-1,-1e9,level<3?1e9:-(a-jit.get(m)),1);undo();v+=jit.get(m);if(v>a){a=v;bm=m}}
       best=pvm=bm;if(a>9e4)break}}catch(e){if(e!==0)throw e;while(st.length>base)undo()}
@@ -198,7 +215,8 @@ const NAME=['','سەرباز','ئەسپ','فیل','قەڵا','وەزیر','شا'
 const ICON=['','<circle cx="12" cy="8" r="4"/><path d="M10 11h4l2 8H8zM6 19h12v3H6z"/>','<path d="M7 19c0-6 4-6 4-9l-4 2-2-3 6-6 1-2 2 2c4 2 5 8 4 16zM5 19h14v3H5z"/>','<path d="M3 11c0-4 3-6 7-6h3c2-1 5 0 5 3l1 4c0 2 2 2 2 0V9h2v4c0 4-5 4-6 1l-1 1v4h-3v-4H9v4H6v-4c-2-1-3-2-3-4zM4 19h16v3H4z"/><path d="M12 7c-1 4 1 6 3 4" fill="none"/>','<path d="M6 3h3v2h2V3h2v2h2V3h3v6h-2l1 10H7L8 9H6zM5 19h14v3H5z"/>','<path d="m4 6 4 4 1-7 3 6 3-6 1 7 4-4-3 13H7zM5 19h14v3H5z"/>','<path d="M11 1h2v2h2v2h-2v2c5-1 8 3 4 8l-1 4H8l-1-4C3 10 6 6 11 7V5H9V3h2zM5 19h14v3H5z"/>'];
 const icon=(p,c)=>`<svg viewBox="0 0 24 24" fill="${c>0?TH().w:TH().k}" stroke="${c>0?TH().k:TH().w}" stroke-width=".9" stroke-linejoin="round" aria-hidden="true">${ICON[p]}</svg>`;
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
-let S={moves:[],mode:'ai',level:2,me:1,turn:1,theme:0,snd:true,top:false,net:null}; /* net = {code,host,u,o,c,g,r}: room code, am I host, my id, opponent id, host color, game number, who resigned */
+let S={moves:[],mode:'ai',level:2,me:1,turn:1,theme:0,snd:true,top:false,net:null,time:5,clk:[3e5,3e5],el:0,at:0,out:0,paid:false,und:false};
+/* clk = [white,black] ms left when the last move was made; el = ms used since then (local games, stops while the page is hidden); at = the same as a date (online) */ /* net = {code,host,u,o,c,g,r}: room code, am I host, my id, opponent id, host color, game number, who resigned */
 const TH=()=>THEMES[S.theme];
 let sel=-1,opts=[],legal=[],over=null,job=0,busy=false,cur=20,showCur=false,san=[];
 
@@ -293,13 +311,46 @@ function paint(){const t=TH(),last=S.moves[S.moves.length-1],bad=G.check()?G.K[G
 function theme(){const t=TH(),r=document.documentElement.style;for(const[k,v]of[['--a',t.a],['--b',t.b],['--ink',t.ink],['--acc',t.acc],['--sheet',t.sheet],['--chip',t.day?'rgba(30,20,10,.09)':'rgba(255,255,255,.14)']])r.setProperty(k,v);
   document.body.style.colorScheme=t.day?'light':'dark';for(const m of[M.w,M.k,...Object.values(tiles).map(x=>x.material)]){const pc=m===M.w||m===M.k,me=pc&&t.f==='metal';m.map=TEX[t.f]||(pc?null:TEX.marble);m.metalness=me?(m===M.w?.75:.35):0;m.roughness=me?.26:t.f==='wood'?.5:pc?.24:.4;m.envMapIntensity=me?.95:pc?.45:.3;m.clearcoat=pc?(t.f==='wood'?.35:.8):0;m.needsUpdate=true}
   document.querySelector('#sW+span').textContent=t.wn;document.querySelector('#sB+span').textContent=t.kn;M.w.color=col(t.w);M.k.color=col(t.k);M.F.color=col(t.F);M.dot.color=col(t.acc);floor.material.opacity=t.day?.2:.32;
-  $('themes').innerHTML=THEMES.map((x,i)=>`<button data-i="${i}" id="th${i}" aria-label="ڕەنگی ${x.n}" title="${x.n}" aria-pressed="${i===S.theme}"><i style="background:linear-gradient(135deg,${x.L} 50%,${x.b} 50%)"></i></button>`).join('');paint();bars()}
+  $('themes').innerHTML=THEMES.map((x,i)=>`<button data-i="${i}" id="th${i}" aria-label="ڕەنگی ${x.n}" title="${x.n}" aria-pressed="${i===S.theme}"><i style="background:linear-gradient(135deg,${x.L} 50%,${x.b} 50%)"></i></button>`).join('');paint();bars();rankChip()}
+
+/* ---------- کات ---------- */
+const running=()=>!over&&S.moves.length>0&&(S.mode!=='net'||!!S.net.o);
+const used=()=>S.mode==='net'?Math.max(0,Date.now()-S.at):S.el;
+const left=c=>S.clk[c>0?0:1]-(running()&&c===G.side?used():0);
+const setClock=(a,b)=>{S.clk=[a,b];S.el=0;S.at=Date.now()};
+const newClock=()=>{setClock(S.time*6e4,S.time*6e4);S.out=0;S.paid=false;S.und=false};
+const okClock=t=>Array.isArray(t)&&t.length===2&&t.every(x=>Number.isFinite(x)&&x>=0&&x<=6e5);
+let seenAt=Date.now();
+function clocks(){for(const[id,c]of[['ckBot',sideUp],['ckTop',-sideUp]]){const l=Math.max(0,left(c)),q=Math.ceil(l/1000),e=$(id),t=Math.floor(q/60)+':'+String(q%60).padStart(2,'0');if(e.textContent!==t)e.textContent=t;const k=l<2e4&&S.moves.length?'low':running()&&c===G.side?'on':'';if(e.className!==k)e.className=k}}
+function tick(){const now=Date.now(),d=now-seenAt;seenAt=now;if(running()){if(S.mode!=='net')S.el+=Math.max(0,Math.min(d,1000));const c=G.side;
+    /* a friend whose clock ran out gets five more seconds for a late message to arrive */
+    if(left(c)<=(S.mode==='net'&&c!==S.me?-5000:0)){if(S.mode==='net'){S.net.r=c;S.net.k='t'}else{S.out=c;job++}S.clk[c>0?0:1]=0;
+      if(!$('dPro').hidden)shut('dPro');$('dRes').hidden=true;over=result();link&&link.send();save();next()}}clocks()}
+setInterval(tick,200);addEventListener('pagehide',()=>save());
+/* ---------- پلە و پۆینت ---------- */
+const RANKS=[[0,1,'سەرباز'],[60,2,'ئەسپ'],[180,3,'فیل'],[400,4,'قەڵا'],[750,5,'وەزیر'],[1200,6,'شا'],[2000,6,'شای شاکان']];
+let RK={p:0,w:0,d:0,l:0};try{const x=JSON.parse(localStorage.getItem('chess3d-rank'));if(x)for(const k in RK)if(Number.isFinite(x[k])&&x[k]>=0)RK[k]=Math.floor(x[k])}catch(e){}
+const rankOf=p=>{let i=0;while(i<6&&p>=RANKS[i+1][0])i++;return i};
+const progress=()=>{const i=rankOf(RK.p),a=RANKS[i][0],n=RANKS[i+1];return`<div class="prog"><i style="width:${n?(RK.p-a)/(n[0]-a)*100:100}%"></i></div><small>${n?`${n[0]-RK.p} پۆینت ماوە بۆ پلەی «${n[2]}»`:'گەیشتیتە بەرزترین پلە!'}</small>`};
+function rankChip(){const i=rankOf(RK.p);$('bRank').innerHTML=`${icon(RANKS[i][1],1)}${RANKS[i][2]} · ${RK.p}`}
+let gain=null;
+function award(){if(S.paid||!over)return;S.paid=true;gain=null;if(S.mode==='two'){save();return}
+  try{const x=JSON.parse(localStorage.getItem('chess3d-rank'));if(x&&x.p>RK.p)RK=x}catch(e){}
+  const win=over.w===S.me,draw=!over.w,full=S.mode==='net'?30:[0,10,20,40][S.level],before=rankOf(RK.p);
+  /* giving up at once earns nothing, for either side; checkmate always counts */
+  const real=S.moves.length>=10||(!S.out&&!(S.mode==='net'&&S.net.r)&&win);
+  const n=!real?0:S.und?3:win?full:draw?full/2:3;RK.p+=n;RK[win?'w':draw?'d':'l']++;try{localStorage.setItem('chess3d-rank',JSON.stringify(RK))}catch(e){}
+  gain={n,up:rankOf(RK.p)>before};rankChip();save()}
+function showRank(){const i=rankOf(RK.p);$('tRank').textContent=`پلەی تۆ: ${RANKS[i][2]}`;$('rkNow').innerHTML=`<p style="margin:0">${RK.p} پۆینت · ${RK.w} بردنەوە · ${RK.d} یەکسان · ${RK.l} دۆڕان</p>${progress()}`;
+  $('ladder').innerHTML=RANKS.map((x,k)=>`<li class="${k===i?'now':''}">${icon(x[1],1)}${x[2]}<span>${x[0]}</span></li>`).join('');open('dRank')}
 
 /* ---------- یاری ---------- */
 const mine=()=>S.mode==='two'||(G.side===S.me&&(S.mode==='ai'||(S.net.g>0&&!!S.net.o)));
 const solo=()=>S.mode!=='two';
 const who=c=>c>0?TH().wn:TH().kn;
-function result(){if(S.mode==='net'&&S.net.r)return{w:-S.net.r,t:'وازهێنان',p:''};if(!legal.length)return G.check()?{w:-G.side,t:'کش و مات',p:`${who(-G.side)} یارییەکەی بردەوە.`}:{w:0,t:'یەکسان',p:`${who(G.side)} هیچ جووڵەیەکی نەماوە و کشیش نییە.`};
+function result(){const flag=S.mode==='net'?(S.net.k==='t'?S.net.r:0):S.out;
+  if(flag){let solo1=true;for(let s=0;s<120;s++)if(!(s&136)&&G.B[s]*-flag>0&&Math.abs(G.B[s])!==6)solo1=false;return solo1?{w:0,t:'یەکسان',p:'کات تەواو بوو، بەڵام بەرامبەر تەنها شای ماوە.'}:{w:-flag,t:'کات تەواو بوو',p:`${who(-flag)} یارییەکەی بردەوە.`}}
+  if(S.mode==='net'&&S.net.r)return{w:-S.net.r,t:'وازهێنان',p:''};if(!legal.length)return G.check()?{w:-G.side,t:'کش و مات',p:`${who(-G.side)} یارییەکەی بردەوە.`}:{w:0,t:'یەکسان',p:`${who(G.side)} هیچ جووڵەیەکی نەماوە و کشیش نییە.`};
   if(G.half>=100)return{w:0,t:'یەکسان',p:'٥٠ جووڵە بەبێ گرتن و جووڵەی سەرباز تێپەڕی.'};
   let mi=0,big=0,bc=new Set,kn=0;for(let s=0;s<120;s++){if(s&136)continue;const a=Math.abs(G.B[s]);if(a===2){mi++;kn++}else if(a===3){mi++;bc.add(((s&7)+(s>>4))%2)}else if(a&&a<6)big++}
   if(!big&&(mi<2||(!kn&&bc.size===1)))return{w:0,t:'یەکسان',p:'داشەکان بەش ناکەن بۆ کش و مات.'};
@@ -310,29 +361,30 @@ function note(m){const f=m&127,t=m>>7&127,p=Math.abs(G.B[f]),sq=s=>'abcdefgh'[s&
   return(p===1?(cap?sq(f)[0]:''):' PNBRQK'[p])+d+(cap?'x':'')+sq(t)+(m>>14&7?'='+' PNBRQK'[m>>14&7]:'')}
 function push(m){let n=note(m);G.make(m);legal=G.legal();const k=G.key();reps[k]=(reps[k]||0)+1;san.push(n+(G.check()?legal.length?'+':'#':''))}
 function replay(){G.reset();reps={[G.key()]:1};san=[];legal=G.legal();const ok=[];for(const m of S.moves){if(!legal.includes(m))break;push(m);ok.push(m)}S.moves=ok}
-function play(m){const f=m&127,t=m>>7&127,x=m>>17,c=G.side,g=pcs[f],vs=x===1?t-16*c:t,v=pcs[vs];S.moves.push(m);push(m);over=result();if(S.mode==='net')link&&link.send();
+function play(m,t2){if(okClock(t2))setClock(...t2);else{const i=G.side>0?0:1,q=Math.max(0,left(G.side)),a=[...S.clk];a[i]=q;setClock(...a)}
+  const f=m&127,t=m>>7&127,x=m>>17,c=G.side,g=pcs[f],vs=x===1?t-16*c:t,v=pcs[vs];S.moves.push(m);push(m);over=result();if(S.mode==='net')link&&link.send();
   delete pcs[f];if(v){delete pcs[vs];tween(260,q=>{const u=1-q;v.scale.set(u||.001,u||.001,u||.001);v.position.y=q*.5},()=>scene.remove(v))}
   pcs[t]=g;g.userData.s=t;busy=true;const my=job;
   const y0=g.position.y,hop=Math.abs(G.B[t])===2||v?.9:.35;
   tween(420,q=>{const e=ease(q);g.position.set(px(f)+(px(t)-px(f))*e,y0*(1-e)+Math.sin(Math.PI*e)*hop,pz(f)+(pz(t)-pz(f))*e)},()=>{if(my!==job)return;busy=false;click(v?1:0);if(m>>14&7){scene.remove(g);pcs[t]=piece(G.B[t],t)}next()});
   if(x===2){const k=t>f,a=k?t+1:t-2,b=k?t-1:t+1,r=pcs[a];delete pcs[a];pcs[b]=r;r.userData.s=b;tween(420,q=>{r.position.x=px(a)+(px(b)-px(a))*ease(q)})}
   sel=-1;opts=[];paint();text();save()}
-function next(){text();paint();if(late){const x=late;late=null;heard(x);if(busy)return}if(over){setTimeout(()=>{if(over)end()},still?0:500);return}
+function next(){if(over)award();text();paint();if(late){const x=late;late=null;heard(x);if(busy)return}if(over){setTimeout(()=>{if(over)end()},still?0:500);return}
   if(S.mode==='two'){if(+S.turn&&G.side!==sideUp)face(G.side)}else if(S.mode==='ai'&&G.side!==S.me)ai()}
-function end(){$('tEnd').textContent=over.t;$('pEnd').textContent=solo()&&over.w?(over.w===S.me?'پیرۆزە، تۆ بردتەوە!':S.mode==='ai'?'ئەمجارە کۆمپیوتەر بردییەوە.':'ئەمجارە هاوڕێکەت بردییەوە.'):over.p;open('dEnd')}
-let wk=null;try{wk=new Worker(URL.createObjectURL(new Blob([Engine.toString()+';onmessage=e=>{const g=Engine();for(const m of e.data.m)g.make(m);postMessage({id:e.data.id,m:g.think(e.data.l)})}'],{type:'text/javascript'})));wk.onmessage=e=>got(e.data);wk.onerror=()=>{wk=null;local()}}catch(e){wk=null}
-const local=()=>{const id=job;if(over||G.side===S.me||S.mode!=='ai')return;setTimeout(()=>{if(id!==job)return;const g=Engine();for(const m of S.moves)g.make(m);got({id,m:g.think(+S.level)})},60)};
+function end(){$('gain').textContent=gain?(gain.n?`+${gain.n} پۆینت`:'ئەم یارییە زۆر کورت بوو، پۆینتی نییە.'):'';$('gain').style.fontSize=gain&&!gain.n?'15px':'';$('after').innerHTML=gain?(gain.up?`<p><strong>پیرۆزە! پلەت بەرز بووەوە بۆ «${RANKS[rankOf(RK.p)][2]}»</strong></p>`:'')+progress():'';$('tEnd').textContent=over.t;$('pEnd').textContent=solo()&&over.w?(S.out||(S.net&&S.net.k==='t')?(over.w===S.me?'کاتی بەرامبەر تەواو بوو. ':'کاتەکەت تەواو بوو. '):'')+(over.w===S.me?'پیرۆزە، تۆ بردتەوە!':S.mode==='ai'?'ئەمجارە کۆمپیوتەر بردییەوە.':'ئەمجارە هاوڕێکەت بردییەوە.'):over.p;open('dEnd')}
+let wk=null;try{wk=new Worker(URL.createObjectURL(new Blob([Engine.toString()+';onmessage=e=>{const g=Engine();for(const m of e.data.m)g.make(m);postMessage({id:e.data.id,m:g.think(e.data.l,e.data.t)})}'],{type:'text/javascript'})));wk.onmessage=e=>got(e.data);wk.onerror=()=>{wk=null;local()}}catch(e){wk=null}
+const local=()=>{const id=job;if(over||G.side===S.me||S.mode!=='ai')return;setTimeout(()=>{if(id!==job)return;const g=Engine();for(const m of S.moves)g.make(m);got({id,m:g.think(+S.level,left(-S.me))})},60)};
 let since=0;
-function ai(){since=performance.now();if(wk)wk.postMessage({id:job,m:S.moves,l:+S.level});else local()}
-function got(d){const id=d.id;setTimeout(()=>{if(id===job&&!over&&G.side!==S.me&&legal.includes(d.m))play(d.m)},Math.max(0,450-(performance.now()-since)))}
+function ai(){since=performance.now();if(wk)wk.postMessage({id:job,m:S.moves,l:+S.level,t:left(-S.me)});else local()}
+function got(d){const id=d.id;setTimeout(()=>{if(id===job&&!over&&G.side!==S.me&&legal.includes(d.m))play(d.m)},Math.max(0,(left(-S.me)<15e3?120:450)-(performance.now()-since)))}
 function restart(){job++;busy=false;over=null;sel=-1;opts=[];replay();over=result();sync();text();paint();bars();save()}
-function text(){const s=$('status');let t;if(over)t=over.w?over.t+'، '+who(over.w)+' بردییەوە':'یەکسان';else if(S.mode==='net'&&!live)t=S.net.o?'هاوڕێکەت پچڕاوە، چاوەڕێ بە…':S.net.host?'چاوەڕێی هاوڕێ… کۆد '+S.net.code:'پەیوەندی دەکرێت…';else{t=solo()?(G.side===S.me?'نۆرەی تۆیە':S.mode==='ai'?'کۆمپیوتەر بیر دەکاتەوە…':'نۆرەی هاوڕێکەتە'):'نۆرەی '+who(G.side);if(G.check())t='کش! '+t}
-  s.textContent=t;s.className=over||G.check()?'hot':'';$('bUndo').querySelector('span').textContent=S.mode==='net'?'وازهێنان':'گەڕانەوە';$('bUndo').disabled=S.mode==='net'?!!over||!S.net.o:!S.moves.length||(S.mode==='ai'&&S.me<0&&S.moves.length<2);
+function text(){const s=$('status');let t;if(over)t=over.w?over.t+'، '+who(over.w)+' بردییەوە':'یەکسان';else if(S.mode==='net'&&!live)t=S.net.o?(G.side===S.me?'نۆرەی تۆیە (هاوڕێکەت لێرە نییە)':'هاوڕێکەت لێرە نییە، چاوەڕێ بە…'):S.net.host?'چاوەڕێی هاوڕێ… کۆد '+S.net.code:'پەیوەندی دەکرێت…';else{t=solo()?(G.side===S.me?'نۆرەی تۆیە':S.mode==='ai'?'کۆمپیوتەر بیر دەکاتەوە…':'نۆرەی هاوڕێکەتە'):'نۆرەی '+who(G.side);if(G.check())t='کش! '+t}
+  s.textContent=t;s.className=over||G.check()?'hot':'';$('bUndo').querySelector('span').textContent=S.mode==='net'?'وازهێنان':'گەڕانەوە';$('bUndo').disabled=S.mode==='net'?!!over||!S.net.o:!S.moves.length||!!S.out||(S.mode==='ai'&&S.me<0&&S.moves.length<2);
   let h='';for(let i=0;i<san.length;i+=2)h+=`<span><i>${i/2+1}.</i>${san[i]} ${san[i+1]||''}</span>`;$('moves').innerHTML=h;$('moves').scrollLeft=1e6;bars()}
 function bars(){const n={1:[0,0,0,0,0,0,0],[-1]:[0,0,0,0,0,0,0]};for(const x of G.st){const c=x[1]||(x[0]>>17===1?0:0);if(c)n[Math.sign(c)][Math.abs(c)]++}
   G.st.forEach((x,i)=>{if(x[0]>>17===1)n[i%2?1:-1][1]++});
   let d=0;for(let s=0;s<120;s++)if(!(s&136))d+=Math.sign(G.B[s])*VAL[Math.abs(G.B[s])];
-  for(const[id,c]of[['capBot',sideUp],['capTop',-sideUp]]){let h=`<span>${solo()?(c===S.me?'تۆ':S.mode==='ai'?'کۆمپیوتەر':'هاوڕێکەت'):who(c)}</span>`;for(const p of[5,4,3,2,1])h+=icon(p,-c).repeat(n[-c][p]);if(d*c>0)h+=`<b dir="ltr">+${d*c}</b>`;$(id).innerHTML=h}}
+  for(const[id,c]of[['capBot',sideUp],['capTop',-sideUp]]){let h=`<span>${solo()?(c===S.me?'تۆ':S.mode==='ai'?'کۆمپیوتەر':'هاوڕێکەت'+(S.net.p>=0?` (${RANKS[rankOf(S.net.p)][2]})`:'')):who(c)}</span>`;for(const p of[5,4,3,2,1])h+=icon(p,-c).repeat(n[-c][p]);if(d*c>0)h+=`<b dir="ltr">+${d*c}</b>`;$(id).innerHTML=h}clocks()}
 function tap(s){if(busy||over||!mine()||s<0)return;const o=opts.filter(m=>(m>>7&127)===s);
   if(o.length){if(o.length>1){$('pick').innerHTML=[5,4,3,2].map(p=>`<button data-p="${p}">${icon(p,G.side)}${NAME[p]}</button>`).join('');$('pick').onclick=e=>{const b=e.target.closest('button');if(!b)return;shut('dPro');play(o.find(m=>(m>>14&7)===+b.dataset.p))};open('dPro')}else play(o[0]);return}
   if(sel>=0&&pcs[sel])lift(pcs[sel],0);
@@ -361,18 +413,18 @@ cv.addEventListener('keydown',e=>{const d={ArrowUp:16,ArrowDown:-16,ArrowLeft:-1
 
 /* ---------- پەنجەرە و دوگمەکان ---------- */
 let back;const open=i=>{back=document.activeElement;$(i).hidden=false;const b=$(i).querySelector('input:checked,button');b&&b.focus({preventScroll:true})},shut=i=>{$(i).hidden=true;back&&back.focus&&back.focus({preventScroll:true})};
-const form=$('dNew').querySelector('form'),swap=()=>{const m=form.mode.value,j=m==='net'&&form.role.value==='g';$('lvlOpts').hidden=m!=='ai';$('meOpts').hidden=m==='two'||j;$('twoOpts').hidden=m!=='two';$('netOpts').hidden=m!=='net';$('codeOpts').hidden=!j;$('codeErr').textContent=''};
+const form=$('dNew').querySelector('form'),swap=()=>{const m=form.mode.value,j=m==='net'&&form.role.value==='g';$('lvlOpts').hidden=m!=='ai';$('meOpts').hidden=m==='two'||j;$('twoOpts').hidden=m!=='two';$('netOpts').hidden=m!=='net';$('timeOpts').hidden=j;$('codeOpts').hidden=!j;$('codeErr').textContent=''};
 form.onchange=swap;
-$('bNew').onclick=()=>{form.mode.value=S.mode;form.level.value=S.level;form.me.value=S.me;form.turn.value=+S.turn;swap();open('dNew')};
+$('bNew').onclick=()=>{form.mode.value=S.mode;form.level.value=S.level;form.me.value=S.me;form.turn.value=+S.turn;form.time.value=S.time;swap();open('dNew')};
 form.onsubmit=e=>{e.preventDefault();if(form.mode.value==='net'){
-  if(form.role.value==='h'){shut('dNew');room(String(Math.floor(1e5+Math.random()*9e5)),true,+form.me.value);return}
+  S.time=+form.time.value;if(form.role.value==='h'){shut('dNew');room(String(Math.floor(1e5+Math.random()*9e5)),true,+form.me.value);return}
   const c=digits($('code').value);if(c.length!==6){$('codeErr').textContent='کۆدەکە دەبێت ٦ ژمارە بێت.';$('code').focus();return}shut('dNew');room(c,false,1);return}
-  quit();Object.assign(S,{mode:form.mode.value,level:+form.level.value,me:+form.me.value,turn:+form.turn.value,moves:[]});shut('dNew');begin()};
+  quit();Object.assign(S,{mode:form.mode.value,level:+form.level.value,me:+form.me.value,turn:+form.turn.value,time:+form.time.value,moves:[]});newClock();shut('dNew');begin()};
 const begin=()=>{restart();face(solo()?S.me:1);next()};
-$('xNew').onclick=()=>shut('dNew');$('xEnd').onclick=()=>shut('dEnd');$('again').onclick=()=>{shut('dEnd');if(S.mode==='net'){fresh(S.net.g+1,-S.net.c,[]);link&&link.send();return}S.moves=[];begin()};
-addEventListener('keydown',e=>{if(e.key==='Escape')for(const i of['dNew','dPro','dEnd','dNet','dRes'])if(!$(i).hidden)shut(i);
+$('xNew').onclick=()=>shut('dNew');$('xEnd').onclick=()=>shut('dEnd');$('again').onclick=()=>{shut('dEnd');if(S.mode==='net'){fresh(S.net.g+1,-S.net.c,[]);link&&link.send();return}S.moves=[];newClock();begin()};
+addEventListener('keydown',e=>{if(e.key==='Escape')for(const i of['dNew','dPro','dEnd','dNet','dRes','dRank'])if(!$(i).hidden)shut(i);
   if(e.key==='Tab'){const d=document.querySelector('.veil:not([hidden])');if(d){const f=[...d.querySelectorAll('button,input')].filter(x=>x.offsetParent&&(x.type!=='radio'||x.checked)),a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}}}});
-$('bUndo').onclick=()=>{if(S.mode==='net'){open('dRes');return}if(!S.moves.length)return;S.moves.pop();if(S.mode==='ai'&&(S.moves.length%2===0?1:-1)!==S.me)S.moves.pop();restart();next()};
+$('bUndo').onclick=()=>{if(S.mode==='net'){open('dRes');return}if(!S.moves.length||S.out)return;S.und=true;S.moves.pop();if(S.mode==='ai'&&(S.moves.length%2===0?1:-1)!==S.me)S.moves.pop();const spent=Math.max(0,left(G.side)),a=[...S.clk];a[G.side>0?0:1]=spent;setClock(...a);restart();next()};
 const setView=()=>{$('bView').querySelector('span').textContent=S.top?'3D':'لە سەرەوە'};
 $('bView').onclick=()=>{S.top=!S.top;setView();look(sideUp>0?0:Math.PI,home());save()};
 $('bFlip').onclick=()=>face(-sideUp);
@@ -382,55 +434,67 @@ $('themes').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.theme=
 
 /* ---------- ئۆنلاین ----------
    Both phones keep sending their whole game state, so a lost message or a reload repairs itself.
-   Inside Claude it travels through the page's "room"; on any other website, straight between the two phones with PeerJS. */
+   Inside Claude it travels through the page's "room"; on any other website, through several free public MQTT relays at once, so it
+   works on every network and one relay being down does not matter. Relays are public: only the moves are sent, never names. */
 let link=null,live=false,late=null;
 const digits=t=>t.replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776).replace(/\D/g,'');
 const inClaude=()=>!!(window.claude&&window.claude.use);
-const packet=()=>{const n=S.net;return{h:n.host?1:0,u:n.u,o:n.o,g:n.g,c:n.c,r:n.r,m:S.moves}};
+const packet=()=>{const n=S.net;return{h:n.host?1:0,u:n.u,o:n.o,g:n.g,c:n.c,r:n.r,k:n.k||'',m:S.moves,s:S.time,t:S.clk.map(Math.round),p:RK.p}};
 const say=t=>{$('nNet').textContent=t};
 function quit(){if(link){link.close();link=null}live=false;late=null;S.net=null;if(/^#r-/.test(location.hash))try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
-function room(code,host,c){quit();S.mode='net';S.net={code,host,u:Math.random().toString(36).slice(2,12),o:'',c,g:host?1:0,r:0};S.moves=[];S.me=host?c:-c;begin();connect();
+function room(code,host,c,at){if(!at)quit();S.mode='net';S.net={code,host,u:Math.random().toString(36).slice(2,12),o:'',c,g:host?1:0,r:0};S.moves=[];S.me=host?c:-c;newClock();begin();connect();
   $('tNet').textContent=host?'ژوورەکەت کرایەوە':'چوونە ژوورەوە';$('pNet').textContent=host?(inClaude()?'ئەم کۆدە بۆ هاوڕێکەت بنێرە. ئەویش هەمان پەڕە دەکاتەوە و کۆدەکە دەنووسێت:':'ئەم کۆدە یان لینکەکە بۆ هاوڕێکەت بنێرە:'):'کۆدی ژوور:';
   $('big').textContent=code;$('cpNet').hidden=!host;$('cpNet').textContent=inClaude()?'کۆپیکردنی کۆد':'کۆپیکردنی لینک';say(host?'چاوەڕێی هاوڕێکەت دەکەین…':'پەیوەندی دەکرێت…');open('dNet')}
-function fresh(g,c,m){const n=S.net;n.g=g;n.c=c;n.r=0;S.me=n.host?c:-c;S.moves=m;$('dEnd').hidden=true;$('dRes').hidden=true;$('dPro').hidden=true;begin()}
+function fresh(g,c,m,s,t){const n=S.net;n.g=g;n.c=c;n.r=0;n.k='';if([3,5,10].includes(s))S.time=s;newClock();if(m.length&&okClock(t))setClock(...t);S.me=n.host?c:-c;S.moves=m;$('dEnd').hidden=true;$('dRes').hidden=true;$('dPro').hidden=true;begin()}
 function status(on){if(!S.net||on===live)return;live=on;if(on){if(!$('dNet').hidden)shut('dNet');click(0)}text()}
 function heard(d){const n=S.net;if(!n||!d||typeof d!=='object'||d.u===n.u||!!d.h===!!n.host||typeof d.u!=='string'||d.u.length>20)return;
   if(n.host){if(!n.o){n.o=d.u;link&&link.send();save()}if(d.u!==n.o)return}
   else{if(d.o&&d.o!==n.u){say('ئەم ژوورە پڕە، دوو کەسی تێدایە.');return}if(!d.o)return;n.o=d.u}
   const m=Array.isArray(d.m)&&d.m.length<1500&&d.m.every(Number.isInteger)?d.m:[],g=Number.isInteger(d.g)?d.g:0,c=d.c===-1?-1:1;
-  status(true);
-  if(g>n.g){fresh(g,c,m);return}
+  n.p=Number.isFinite(d.p)&&d.p>=0?Math.floor(d.p):0;
+  if(g>n.g){fresh(g,c,m,d.s,d.t);return}
   if(g<n.g)return;if(busy){late=d;return}
   if(m.length>S.moves.length&&S.moves.every((x,i)=>x===m[i])){const x=m[S.moves.length];
-    if(m.length===S.moves.length+1&&G.side!==S.me&&legal.includes(x)){play(x);if(d.r)late=d;return}
-    if(m.length>S.moves.length+1){S.moves=m;begin();return}return}
-  if(d.r===-S.me&&!n.r&&!over){n.r=d.r;$('dRes').hidden=true;$('dPro').hidden=true;over=result();next();save()}}
-async function connect(){const n=S.net,mk=inClaude()?viaClaude:viaPeer;try{const l=await mk(n);if(S.net!==n){l.close();return}link=l;l.send()}catch(e){if(S.net===n)say(inClaude()?'لێرەدا یاری ئۆنلاین ناکرێت. هاوڕێکەت دەبێت بانگهێشت کرابێت و بە هەژماری Claude چووبێتە ژوورەوە.':'پەیوەندی نەکرا. ئینتەرنێت بپشکنە و دووبارە هەوڵ بدەرەوە.')}}
+    if(m.length===S.moves.length+1&&G.side!==S.me&&legal.includes(x)){play(x,d.t);if(d.r)late=d;return}
+    if(m.length>S.moves.length+1){S.moves=m;if(okClock(d.t))setClock(...d.t);begin();return}return}
+  if((d.r===-S.me||(d.r===S.me&&d.k==='t'&&left(S.me)<2000))&&!n.r&&!over){n.r=d.r;n.k=d.k==='t'?'t':'r';if(n.k==='t')S.clk[n.r>0?0:1]=0;$('dRes').hidden=true;$('dRes').hidden=true;$('dPro').hidden=true;over=result();next();save()}}
+async function connect(){const n=S.net,mk=inClaude()?viaClaude:viaRelay;try{const l=await mk(n);if(S.net!==n){l.close();return}link=l;l.send()}catch(e){if(S.net===n)say(inClaude()?'لێرەدا یاری ئۆنلاین ناکرێت. هاوڕێکەت دەبێت بانگهێشت کرابێت و بە هەژماری Claude چووبێتە ژوورەوە.':'پەیوەندی نەکرا. ئینتەرنێت بپشکنە و دووبارە هەوڵ بدەرەوە.')}}
 async function viaClaude(n){const lobby=await window.claude.use('room');if(!lobby)throw 0;const rm=await lobby.join('chess-'+n.code);
   rm.onPeers(({peers})=>{const ps=peers.filter(p=>!p.sameTab&&p.presence.chess);for(const p of ps)heard(p.presence.chess);if(S.net===n)status(ps.some(p=>p.presence.chess.u===n.o))},()=>status(false));
   return{send(){if(S.net===n)rm.presence({chess:packet()}).catch(()=>{})},close(){rm.leave().catch(()=>{})}}}
 const script=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=()=>{e.remove();no(1)};document.head.append(e)});
-async function viaPeer(n){if(!window.Peer)await script('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js');
-  const id='zirak-chess-'+n.code,opt=window.PEER_OPTIONS||{};let peer,dead=false,born=0,last=0,cs=new Set;
-  const hook=c=>{cs.add(c);c.on('open',()=>c.send(packet()));c.on('data',d=>{if(dead)return;const real=!n.host||!n.o||(d&&d.u===n.o);if(real)last=Date.now();heard(d)});c.on('close',()=>cs.delete(c));c.on('error',()=>cs.delete(c))};
-  const make=()=>{if(dead)return;born=Date.now();cs=new Set;try{peer&&peer.destroy()}catch(e){}
-    peer=n.host?new Peer(id,opt):new Peer(opt);peer.on('open',()=>{if(!n.host)hook(peer.connect(id,{reliable:true}))});peer.on('connection',hook);
-    peer.on('error',e=>{if(e.type==='peer-unavailable')say('ئەم ژوورە نەدۆزرایەوە. دڵنیابە کۆدەکە ڕاستە و هاوڕێکەت پەڕەکەی کراوەیە.');else if(e.type==='network'||e.type==='server-error')say('ئینتەرنێت لاوازە، دووبارە هەوڵ دەدەین…')})};
-  const send=()=>{for(const c of cs)if(c.open)try{c.send(packet())}catch(e){}};
-  const beat=()=>{if(dead)return;send();const t=Date.now(),ok=t-last<11000;status(ok);if(ok&&!n.host)return;
-    if(n.host){if(peer.destroyed){if(t-born>4000)make()}else if(peer.disconnected&&t-born>4000){born=t;try{peer.reconnect()}catch(e){make()}}}else if(t-born>11000||(peer.destroyed&&t-born>4000))make()};
-  const timer=setInterval(beat,3000),wake=()=>{if(!document.hidden)beat()};document.addEventListener('visibilitychange',wake);make();
-  return{send,close(){dead=true;clearInterval(timer);document.removeEventListener('visibilitychange',wake);try{peer.destroy()}catch(e){}}}}
+const RELAYS=window.CHESS_RELAYS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt'];
+async function viaRelay(n){if(!window.mqtt)await script('https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js').catch(()=>script('https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js'));
+  /* h = host, g = accepted guest (both kept by the relay, so a move waits for a friend who is away), j = someone asking to join */
+  const base='zirak-chess/v2/'+n.code+'/';let cs=[],dead=false,last=0,hid=0,met=false;
+  const got=(b,keep)=>{if(dead)return;let d;try{d=JSON.parse(b.toString())}catch(e){return}if(!d||typeof d!=='object')return;
+    if(keep){if(n.o){if(d.u===n.o)heard(d)}else if(!n.host)say('ژوورەکە دۆزرایەوە. چاوەڕێ بە تا هاوڕێکەت پەڕەکە بکاتەوە…');return}
+    heard(d);if(n.o&&d.u===n.o){last=Date.now();status(true)}};
+  const put=c=>{if(c.connected)c.publish(base+(n.host?'h':n.o?'g':'j'),JSON.stringify(packet()),{retain:n.host||!!n.o})};
+  const send=()=>cs.forEach(put);
+  const make=()=>{cs.forEach(c=>c.end(true));cs=RELAYS.map(u=>{const c=window.mqtt.connect(u,{clientId:'zc'+Math.random().toString(36).slice(2,14),keepalive:15,connectTimeout:12000,reconnectPeriod:3000,clean:true});
+    c.on('connect',()=>{c.subscribe(n.host?[base+'g',base+'j']:[base+'h'],()=>put(c));if(!met){met=true;say(n.host?'ژوورەکە ئامادەیە. چاوەڕێی هاوڕێکەت دەکەین…':'بەدوای ژوورەکەدا دەگەڕێین…')}});
+    c.on('message',(t,b,p)=>got(b,p.retain));c.on('error',()=>{});return c})};
+  const beat=()=>{if(dead)return;send();status(Date.now()-last<14000)};
+  const timer=setInterval(beat,4000),slow=setTimeout(()=>{if(!dead&&!met)say('پەیوەندی بە سێرڤەرەوە نەکرا. ئینتەرنێتەکەت بپشکنە، هەر هەوڵ دەدەینەوە…')},15000);
+  /* phones silently cut sockets of a page in the background (for example while the link is pasted in WhatsApp) */
+  const wake=()=>{if(document.hidden)hid=Date.now();else if(hid&&Date.now()-hid>6000)make();else beat()};document.addEventListener('visibilitychange',wake);make();
+  return{send,close(){cs.forEach(c=>{if(c.connected&&(n.host||n.o))c.publish(base+(n.host?'h':'g'),'',{retain:true});c.end()});dead=true;clearInterval(timer);clearTimeout(slow);document.removeEventListener('visibilitychange',wake)}}}
+$('bRank').onclick=showRank;$('xRank').onclick=()=>shut('dRank');
 $('xNet').onclick=()=>shut('dNet');$('xRes').onclick=()=>shut('dRes');
-$('yRes').onclick=()=>{shut('dRes');if(!S.net||over)return;S.net.r=S.me;over=result();link&&link.send();next();save()};
+$('yRes').onclick=()=>{shut('dRes');if(!S.net||over)return;S.net.r=S.me;S.net.k='r';over=result();link&&link.send();next();save()};
 $('cpNet').onclick=async()=>{const t=inClaude()?S.net.code:location.href.split('#')[0]+'#r-'+S.net.code;try{await navigator.clipboard.writeText(t);say('کۆپی کرا. بۆ هاوڕێکەتی بنێرە.')}catch(e){say(t)}};
-function save(){try{localStorage.setItem('chess3d',JSON.stringify(S))}catch(e){}}
-function start(d){if(!d||!Array.isArray(d.moves)){try{d=JSON.parse(localStorage.getItem('chess3d'))}catch(e){}}
+/* a tab opened from an invite link keeps its own game, so host and guest can even share one browser */
+const slot=()=>'chess3d'+(/^#r-\d{6}$/.test(location.hash)?location.hash:'');
+function save(){try{localStorage.setItem(slot(),JSON.stringify(S))}catch(e){}}
+function start(d){if(!d||!Array.isArray(d.moves)){try{d=JSON.parse(localStorage.getItem(slot()));if(!d){d=JSON.parse(localStorage.getItem('chess3d'));if(d&&slot()!=='chess3d'){d.net=null;d.moves=[];d.mode='ai'}}}catch(e){}}
   if(d&&Array.isArray(d.moves))for(const k in S)if(typeof d[k]===typeof S[k])S[k]=d[k];if(!THEMES[S.theme])S.theme=0;if(![1,2,3].includes(+S.level))S.level=2;
   if(S.mode==='net'&&!(S.net&&/^\d{6}$/.test(S.net.code)&&S.net.u)){S.mode='ai';S.net=null;S.moves=[]}if(S.mode!=='net')S.net=null;
+  if(![3,5,10].includes(S.time))S.time=5;if(!okClock(S.clk)||!d||!d.clk)newClock();if(![0,1,-1].includes(S.out))S.out=0;seenAt=Date.now();
   replay();over=result();W=$('stage').clientWidth||1;H=$('stage').clientHeight||1;sideUp=solo()?S.me:+S.turn?G.side:1;az=sideUp>0?0:Math.PI;pol=home();theme();sync();setView();setSnd();text();if(!over)next();requestAnimationFrame(loop);
-  const h=/^#r-(\d{6})$/.exec(location.hash);if(h&&!(S.net&&S.net.code===h[1]))room(h[1],false,1);else if(S.net)connect()}
+  const h=/^#r-(\d{6})$/.exec(location.hash);if(h&&!(S.net&&!S.net.host&&S.net.code===h[1])){const at=location.hash;S.net=null;room(h[1],false,1,at)}else if(S.net)connect()}
 const hot=window.claude&&window.claude.hot;if(hot&&hot.snapshot)hot.snapshot(()=>S);if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data);
+addEventListener('hashchange',()=>{if(/^#r-\d{6}$/.test(location.hash))location.reload()});
 }
 </script>
 </body>
