@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>پشکنینی پەیوەندی</title>
+<style>body{margin:0;padding:24px 16px;background:#07405c;color:#fff;font:17px/1.7 Vazirmatn,Tahoma,sans-serif}main{max-width:520px;margin:auto}h1{font-size:26px;margin:0 0 6px}li{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;margin:8px 0;border-radius:14px;background:rgba(255,255,255,.12)}ul{list-style:none;padding:0}a{color:#ffc04d}</style></head>
+<body><main><h1>پشکنینی پەیوەندی</h1><p id="sum" role="status">دەپشکنرێت…</p><ul id="list"></ul><p><a href="./">گەڕانەوە بۆ یارییەکە</a></p></main>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+{const U=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt'];
+const sum=document.getElementById('sum'),list=document.getElementById('list');let ok=0,done=0;
+const end=()=>{if(done===U.length)sum.textContent=ok?`باشە: ${ok} لە ${U.length} سێرڤەر کار دەکات. یاری ئۆنلاین دەکرێت.`:'هیچ سێرڤەرێک نەگەیشترا. هێڵێکی تر یان Wi-Fi تاقی بکەرەوە.'};
+if(!window.mqtt)sum.textContent='فایلی پەیوەندی بار نەبوو.';else U.forEach(u=>{const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('b');a.dir='ltr';a.textContent=new URL(u).hostname;b.textContent='…';li.append(a,b);list.append(li);
+ const t0=Date.now(),topic='zirak-chess/check/'+Math.random().toString(36).slice(2),c=mqtt.connect(u,{connectTimeout:12000,reconnectPeriod:0});let fin=false;
+ const stop=r=>{if(fin)return;fin=true;done++;if(r)ok++;b.textContent=r?`کار دەکات · ${Date.now()-t0} ms`:'کار ناکات';c.end(true);end()};
+ c.on('connect',()=>c.subscribe(topic,()=>c.publish(topic,'x')));c.on('message',()=>stop(true));c.on('error',()=>stop(false));c.on('close',()=>stop(false));setTimeout(()=>stop(false),15000)})}
+</script></body></html>
