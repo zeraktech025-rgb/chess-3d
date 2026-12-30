@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>شەترەنجی 3D</title>
+<meta name="claude:search" content="A playable 3D chess game with a Kurdish Sorani interface. Play against the computer at three levels, with two people on one screen, or online with a friend through a six-digit room code, turn the board by dragging, and switch between six full-screen color themes, each with its own piece colors in marble, wood or gold. The bishops are carved elephants, on a floating tiled board. Also known as shatranj, chess, شەترەنج.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap">
+<style>
+:root{--a:#1583a6;--b:#07405c;--ink:#fff;--chip:rgba(255,255,255,.14);--acc:#ffc04d;--sheet:#0b4a68}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;background:radial-gradient(circle at 50% 42%,var(--a),var(--b) 85%) var(--b);color:var(--ink);font:16px/1.5 Vazirmatn,"Noto Sans Arabic",Tahoma,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:12px 16px 0;width:100%;max-width:1100px;margin:auto;flex:none}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{margin:0;font-size:26px;font-weight:800;line-height:1.3}
+#status{background:var(--chip);border-radius:99px;padding:6px 16px;font-weight:600;font-size:15px}
+#status.hot{background:var(--acc);color:#1b1b1b}
+.cap{display:flex;align-items:center;gap:1px;height:26px;font-size:14px}
+.cap svg{width:19px;height:22px;margin-inline-end:-4px}
+.cap b{margin-inline-start:10px}
+.cap span{margin-inline-end:8px;opacity:.85}
+#moves{direction:ltr;display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;height:26px;font-size:14px;white-space:nowrap}
+#moves span{flex:none}#moves i{font-style:normal;opacity:.65;margin-right:4px}
+</style>
+<header>
+  <div class="top"><h1>شەترەنج</h1><div id="status" role="status">ئامادە دەکرێت…</div></div>
+  <div id="moves" aria-label="جووڵەکان"></div>
+  <div class="cap" id="capTop"></div>
+</header>
+<style>
+main{flex:1;min-height:0;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline-offset:-4px}
+</style>
+<main id="stage"><canvas id="cv" tabindex="0" aria-label="تەختەی شەترەنج: بە تیرەکان بجووڵێ و بە Enter هەڵبژێرە"></canvas></main>
+<style>
+footer{flex:none;width:100%;max-width:1100px;margin:auto;padding:0 16px 12px}
+.dock{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between}
+#themes{display:flex;gap:2px;margin-inline:-4px;flex:1 1 280px;justify-content:space-between;max-width:340px}
+#themes button{width:44px;height:44px;padding:5px;border-radius:50%}
+#themes i{display:block;width:100%;height:100%;border-radius:50%;border:2px solid rgba(255,255,255,.75);box-shadow:0 1px 5px rgba(0,0,0,.35)}
+#themes [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--acc)}
+.tools{display:flex;gap:6px;flex:1 1 320px;max-width:520px}
+.tools button{flex:1;min-height:56px;border-radius:16px;background:var(--chip);font-size:13px;font-weight:600;padding:6px 2px;display:grid;justify-items:center;align-content:center;gap:1px}
+.tools button:active{transform:scale(.96)}
+.tools button:disabled{opacity:.4;cursor:default}
+.tools svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:700px){#themes,.tools{max-width:none;flex-basis:100%}}
+</style>
+<footer>
+  <div class="cap" id="capBot"></div>
+  <div class="dock">
+    <div id="themes" role="group" aria-label="ڕەنگی شاشە"></div>
+    <div class="tools">
+      <button id="bNew"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>یاری نوێ</button>
+      <button id="bUndo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>گەڕانەوە</span></button>
+      <button id="bView"><svg viewBox="0 0 24 24"><path d="m12 3 9 5v8l-9 5-9-5V8zM3 8l9 5 9-5M12 13v8"/></svg><span>لە سەرەوە</span></button>
+      <button id="bFlip"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-5L3 9M3 4v5h5M4 13a8 8 0 0 0 14 5l3-3M21 20v-5h-5"/></svg>سووڕان</button>
+      <button id="bSnd" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path id="wave" d="M16.5 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></svg>دەنگ</button>
+    </div>
+  </div>
+</footer>
+<style>
+.veil{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;overflow:auto;z-index:5}
+.sheet{background:var(--sheet);border-radius:26px;padding:22px;width:min(400px,100%);box-shadow:0 24px 60px rgba(0,0,0,.4)}
+.sheet h2{margin:0 0 6px;font-size:24px;line-height:1.35}
+.sheet p{margin:0 0 14px}
+fieldset{border:0;padding:0;margin:0 0 14px}legend{padding:0 0 6px;font-weight:600;font-size:15px}
+.seg{display:flex;gap:6px}
+.seg label{flex:1;position:relative}
+.seg input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg span{display:grid;place-items:center;min-height:46px;border-radius:14px;background:var(--chip);text-align:center}
+.seg input:checked+span{background:var(--acc);color:#1b1b1b;font-weight:600}
+.seg input:focus-visible+span{outline:3px solid var(--ink)}
+.row{display:flex;gap:8px;margin-top:18px}
+.row button{flex:1;min-height:50px;border-radius:16px;background:var(--chip);font-weight:600}
+.row .go{background:var(--acc);color:#1b1b1b;font-weight:800;flex:2}
+#code{width:100%;min-height:54px;border-radius:14px;border:2px solid var(--chip);background:var(--chip);color:inherit;font:800 26px/1 Vazirmatn,sans-serif;letter-spacing:.2em;text-align:center}
+#codeErr{margin:6px 0 0;font-size:14px;font-weight:600}#codeErr:empty{display:none}
+#big{font-size:46px;font-weight:800;letter-spacing:.14em;text-align:center;background:var(--chip);border-radius:18px;line-height:1.7;margin-bottom:12px;user-select:all}
+#pick{display:flex;gap:8px}#pick button{flex:1;background:var(--chip);border-radius:16px;padding:12px 2px;font-weight:600}
+#pick svg{width:44px;height:48px;display:block;margin:auto}
+</style>
+<div class="veil" id="dNew" hidden><form class="sheet" role="dialog" aria-modal="true" aria-labelledby="tNew">
+  <h2 id="tNew">یاری نوێ</h2>
+  <fieldset><legend>لەگەڵ کێ یاری دەکەیت؟</legend><div class="seg">
+    <label><input type="radio" name="mode" id="mAi" value="ai"><span>کۆمپیوتەر</span></label>
+    <label><input type="radio" name="mode" id="mTwo" value="two"><span>یەک شاشە</span></label>
+    <label><input type="radio" name="mode" id="mNet" value="net"><span>ئۆنلاین</span></label></div></fieldset>
+  <fieldset id="netOpts"><legend>یاری لەگەڵ هاوڕێ، هەریەکە لە مۆبایلی خۆی</legend><div class="seg">
+    <label><input type="radio" name="role" id="rH" value="h" checked><span>ژوور بکەرەوە</span></label>
+    <label><input type="radio" name="role" id="rG" value="g"><span>کۆدم هەیە</span></label></div></fieldset>
+  <fieldset id="codeOpts"><legend><label for="code">کۆدی ژوور (٦ ژمارە)</label></legend><input id="code" inputmode="numeric" autocomplete="off" maxlength="9" dir="ltr"><p id="codeErr" role="alert"></p></fieldset>
+  <fieldset id="lvlOpts"><legend>ئاست</legend><div class="seg">
+    <label><input type="radio" name="level" id="l1" value="1"><span>ئاسان</span></label>
+    <label><input type="radio" name="level" id="l2" value="2"><span>مامناوەند</span></label>
+    <label><input type="radio" name="level" id="l3" value="3"><span>قورس</span></label></div></fieldset>
+  <fieldset id="meOpts"><legend>داشەکانی تۆ</legend><div class="seg">
+    <label><input type="radio" name="me" id="sW" value="1"><span>سپی</span></label>
+    <label><input type="radio" name="me" id="sB" value="-1"><span>ڕەش</span></label></div></fieldset>
+  <fieldset id="twoOpts"><legend>سووڕانی تەختە دوای هەر جووڵەیەک</legend><div class="seg">
+    <label><input type="radio" name="turn" id="t1" value="1"><span>بسووڕێتەوە</span></label>
+    <label><input type="radio" name="turn" id="t0" value="0"><span>نەسووڕێتەوە</span></label></div></fieldset>
+  <div class="row"><button class="go">دەست پێ بکە</button><button type="button" id="xNew">داخستن</button></div>
+</form></div>
+<div class="veil" id="dNet" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tNet"><h2 id="tNet">ژوورەکەت</h2>
+  <p id="pNet">ئەم کۆدە بۆ هاوڕێکەت بنێرە:</p><div id="big" dir="ltr"></div><p id="nNet" role="status"></p>
+  <div class="row"><button class="go" id="cpNet">کۆپیکردن</button><button id="xNet">داخستن</button></div></div></div>
+<div class="veil" id="dRes" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tRes"><h2 id="tRes">واز لەم یارییە دەهێنیت؟</h2><p>هاوڕێکەت دەبێتە براوە.</p><div class="row"><button id="yRes">واز دەهێنم</button><button class="go" id="xRes">بەردەوام دەبم</button></div></div></div>
+<div class="veil" id="dPro" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tPro"><h2 id="tPro">سەربازەکەت ببێتە چی؟</h2><div id="pick"></div></div></div>
+<div class="veil" id="dEnd" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tEnd"><h2 id="tEnd"></h2><p id="pEnd"></p><div class="row"><button class="go" id="again">دووبارە یاری بکە</button><button id="xEnd">بینینی تەختە</button></div></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* یاساکانی شەترەنج و بیرکردنەوەی کۆمپیوتەر. The same function also runs inside a Web Worker.
+   Board is 0x88 (sq = rank*16+file). Pieces 1..6 = P N B R Q K, black negative.
+   Move = from | to<<7 | promo<<14 | special<<17 (1 en passant, 2 castle, 3 double push) */
+function Engine(){
+  const B=new Int8Array(128);let side=1,cr=15,ep=-1,half=0;const st=[];const K={};
+  const N=[31,33,14,18,-31,-33,-14,-18],D=[15,17,-15,-17],O=[1,-1,16,-16],A=[...D,...O],SL={3:D,4:O,5:A};
+  const mask=new Uint8Array(128).fill(15);mask[4]=12;mask[0]=13;mask[7]=14;mask[116]=3;mask[112]=7;mask[119]=11;
+  function reset(){B.fill(0);[4,2,3,5,6,3,2,4].forEach((p,f)=>{B[f]=p;B[16+f]=1;B[96+f]=-1;B[112+f]=-p});side=1;cr=15;ep=-1;half=0;st.length=0;K[1]=4;K[-1]=116}
+  function hit(s,by){
+    for(const d of by>0?[-15,-17]:[15,17]){const t=s+d;if(!(t&136)&&B[t]===by)return true}
+    for(const d of N){const t=s+d;if(!(t&136)&&B[t]===2*by)return true}
+    for(let i=0;i<8;i++){const d=A[i];let t=s+d,n=1;while(!(t&136)){const p=B[t]*by;if(B[t]){if(p===5||p===(i<4?3:4)||(p===6&&n===1))return true;break}t+=d;n++}}
+    return false}
+  function gen(caps){const L=[];
+    for(let s=0;s<120;s++){if(s&136){s+=7;continue}const p=B[s]*side;if(p<=0)continue;
+      if(p===1){const f=16*side,last=side>0?7:0,add=(t,x)=>{if(t>>4===last)for(let q=5;q>1;q--)L.push(s|t<<7|q<<14);else L.push(s|t<<7|x<<17)};
+        let t=s+f;if(!B[t]&&(!caps||t>>4===last)){add(t,0);if(!caps&&s>>4===(side>0?1:6)&&!B[t+f])add(t+f,3)}
+        for(const d of[f-1,f+1]){t=s+d;if(t&136)continue;if(B[t]*side<0)add(t,0);else if(t===ep)add(t,1)}
+      }else if(p===2||p===6){for(const d of p===2?N:A){const t=s+d;if(t&136)continue;const q=B[t]*side;if(q<0||(!q&&!caps))L.push(s|t<<7)}
+        if(p===6&&!caps){const r=side>0?0:112,c=side>0?cr:cr>>2;
+          if(c&3&&!hit(s,-side)){
+            if(c&1&&!B[r+5]&&!B[r+6]&&!hit(r+5,-side))L.push(s|(r+6)<<7|2<<17);
+            if(c&2&&!B[r+1]&&!B[r+2]&&!B[r+3]&&!hit(r+3,-side))L.push(s|(r+2)<<7|2<<17)}}
+      }else for(const d of SL[p]){let t=s+d;while(!(t&136)){const q=B[t]*side;if(q>0)break;if(q||!caps)L.push(s|t<<7);if(q)break;t+=d}}}
+    return L}
+  function make(m){const f=m&127,t=m>>7&127,pr=m>>14&7,x=m>>17,p=B[f];st.push([m,B[t],cr,ep,half]);
+    half=B[t]||p*side===1?0:half+1;ep=-1;B[t]=pr?pr*side:p;B[f]=0;
+    if(x===1)B[t-16*side]=0;else if(x===3)ep=f+16*side;else if(x===2){const k=t>f;B[k?t-1:t+1]=B[k?t+1:t-2];B[k?t+1:t-2]=0}
+    if(p*side===6)K[side]=t;cr&=mask[f]&mask[t];side=-side}
+  function undo(){const[m,c,a,e,h]=st.pop(),f=m&127,t=m>>7&127,x=m>>17;side=-side;B[f]=m>>14&7?side:B[t];B[t]=c;cr=a;ep=e;half=h;
+    if(x===1)B[t-16*side]=-side;else if(x===2){const k=t>f;B[k?t+1:t-2]=B[k?t-1:t+1];B[k?t-1:t+1]=0}
+    if(B[f]*side===6)K[side]=f}
+  const check=()=>hit(K[side],-side);
+  const legal=()=>gen().filter(m=>{make(m);const ok=!hit(K[-side],side);undo();return ok});
+  /* the en passant square only counts when a pawn can use it */
+  const key=()=>{const e=ep>=0&&gen(true).some(m=>m>>17===1)?ep:-1;return B.join('')+side+'/'+cr+'/'+e};
+  const V=[0,100,320,335,500,950,0],T=[],TE=[];
+  for(let p=0;p<7;p++){T[p]=new Int16Array(128);TE[p]=new Int16Array(128);for(let s=0;s<120;s++){if(s&136)continue;const f=s&7,r=s>>4,c=7-(Math.abs(2*f-7)+Math.abs(2*r-7))/2;
+    let v=0,e;if(p===1){v=[0,0,3,8,18,40,80,0][r]+(f>2&&f<5?(r===1?-18:r===3?16:r===2?6:0):0);e=[0,0,8,20,40,70,110,0][r]}else if(p===2)v=c*8-26-(r?0:8);else if(p===3)v=c*4-10-(r?0:8);else if(p===4)v=(r===6?18:0)+(r===0&&f>2&&f<5?8:0);else if(p===5)v=c*2-4;else if(p===6){v=r?-r*18-20:(f===6||f===2||f===1)?28:f===7||f===0?12:-6;e=c*9}
+    T[p][s]=v+V[p];TE[p][s]=(e===undefined?v:e)+V[p]}}
+  function evalu(){let a=0,b=0,n=0,wb=0,bb=0;for(let s=0;s<120;s++){if(s&136){s+=7;continue}const p=B[s];if(!p)continue;
+      if(p>0){a+=T[p][s];b+=TE[p][s];if(p>1&&p<6)n+=V[p];if(p===3)wb++}else{a-=T[-p][s^112];b-=TE[-p][s^112];if(p<-1&&p>-6)n+=V[-p];if(p===-3)bb++}}
+    const w=Math.min(1,n/5200);return side*(a*w+b*(1-w)+(wb>1?30:0)-(bb>1?30:0))}
+  let nodes,stop,hist,kill,pvm;
+  const tick=()=>{if(!(++nodes&1023)&&performance.now()>stop)throw 0};
+  function order(L,ply){const sc=new Map;for(const m of L){const c=B[m>>7&127],p=B[m&127];sc.set(m,m===pvm&&!ply?1e9:c?1e6+Math.abs(c)*100-Math.abs(p):m>>14&7?9e5:kill[ply]===m?8e5:hist[m&16383]||0)}return L.sort((a,b)=>sc.get(b)-sc.get(a))}
+  function qs(a,b,ply){tick();const e=evalu();if(e>=b||ply>30)return e;if(e>a)a=e;
+    for(const m of order(gen(true),ply)){make(m);if(hit(K[-side],side)){undo();continue}const v=-qs(-b,-a,ply+1);undo();if(v>=b)return v;if(v>a)a=v}return a}
+  function ab(d,a,b,ply){const c=check();if(c&&ply<20)d++;if(d<=0)return qs(a,b,ply);tick();if(half>=100)return 0;let any=false;
+    for(const m of order(gen(),ply)){make(m);if(hit(K[-side],side)){undo();continue}
+      let v;if(!any)v=-ab(d-1,-b,-a,ply+1);else{v=-ab(d-1,-a-1,-a,ply+1);if(v>a&&v<b)v=-ab(d-1,-b,-a,ply+1)}
+      undo();any=true;if(v>a){a=v;if(a>=b){if(!B[m>>7&127]){kill[ply]=m;hist[m&16383]=(hist[m&16383]||0)+d*d}return a}}}
+    return any?a:c?-1e5+ply:0}
+  function think(level){const seen={};const ms=st.map(x=>x[0]);while(st.length)undo();for(const m of ms){seen[key()]=1;make(m)}seen[key()]=1;
+    const root=legal(),rep=new Set;for(const m of root){make(m);if(seen[key()])rep.add(m);undo()}
+    const depth=[0,1,2,20][level],noise=[0,130,24,6][level];nodes=0;stop=performance.now()+[0,1500,1500,1800][level];hist={};kill=[];pvm=0;
+    const jit=new Map(root.map(m=>[m,Math.random()*noise]));let best=root[0];const base=ms.length;
+    try{for(let d=1;d<=depth;d++){let a=-1e9,bm=0;for(const m of order([...root],0)){make(m);let v;if(rep.has(m))v=0;else v=-ab(d-1,-1e9,level<3?1e9:-(a-jit.get(m)),1);undo();v+=jit.get(m);if(v>a){a=v;bm=m}}
+      best=pvm=bm;if(a>9e4)break}}catch(e){if(e!==0)throw e;while(st.length>base)undo()}
+    return best}
+  reset();
+  return{B,K,st,reset,make,undo,legal,check,key,think,get side(){return side},get half(){return half}}
+}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),G=Engine();
+const THEMES=[
+ {n:'دەریا',a:'#1583a6',b:'#07405c',ink:'#fff',sheet:'#0b4a68',acc:'#ffc04d',L:'#bfe0e4',D:'#2b93b0',F:'#0a3247',f:'marble',w:'#f6f8f4',k:'#0d4468',wn:'سپی',kn:'شین'},
+ {n:'هەنار',a:'#b52c49',b:'#5f0f24',ink:'#fff',sheet:'#6d142b',acc:'#ffd27a',L:'#f0c3b9',D:'#cf5068',F:'#3f0917',f:'marble',w:'#ffd3c2',k:'#750f28',wn:'پەمەیی',kn:'سوور'},
+ {n:'بەهار',a:'#4c9a66',b:'#1a5138',ink:'#fff',sheet:'#1d5a3e',acc:'#ffd84f',L:'#dbe3b4',D:'#6fae72',F:'#113826',f:'wood',w:'#f7d978',k:'#1a5a36',wn:'زەرد',kn:'سەوز'},
+ {n:'بیابان',a:'#f6cf94',b:'#dd9c55',ink:'#3b1c0a',sheet:'#f8dcb0',acc:'#2bb3b8',L:'#e2b273',D:'#a8632e',F:'#713a17',f:'wood',w:'#ffe9c4',k:'#5a2a12',wn:'کرێمی',kn:'قاوەیی',day:1},
+ {n:'بەفر',a:'#ffffff',b:'#d3dde4',ink:'#17242d',sheet:'#ffffff',acc:'#ff6b6f',L:'#d5dfe6',D:'#8199a8',F:'#5a7080',f:'marble',w:'#ffffff',k:'#b3202c',wn:'سپی',kn:'سوور',day:1},
+ {n:'شەو',a:'#3a3f4a',b:'#14161b',ink:'#fff',sheet:'#262a32',acc:'#ff8a5c',L:'#a3aab8',D:'#606877',F:'#0d0f13',f:'metal',w:'#f0b944',k:'#1b1e26',wn:'زێڕین',kn:'ڕەش'}];
+const NAME=['','سەرباز','ئەسپ','فیل','قەڵا','وەزیر','شا'],VAL=[0,1,3,3,5,9,0];
+const ICON=['','<circle cx="12" cy="8" r="4"/><path d="M10 11h4l2 8H8zM6 19h12v3H6z"/>','<path d="M7 19c0-6 4-6 4-9l-4 2-2-3 6-6 1-2 2 2c4 2 5 8 4 16zM5 19h14v3H5z"/>','<path d="M3 11c0-4 3-6 7-6h3c2-1 5 0 5 3l1 4c0 2 2 2 2 0V9h2v4c0 4-5 4-6 1l-1 1v4h-3v-4H9v4H6v-4c-2-1-3-2-3-4zM4 19h16v3H4z"/><path d="M12 7c-1 4 1 6 3 4" fill="none"/>','<path d="M6 3h3v2h2V3h2v2h2V3h3v6h-2l1 10H7L8 9H6zM5 19h14v3H5z"/>','<path d="m4 6 4 4 1-7 3 6 3-6 1 7 4-4-3 13H7zM5 19h14v3H5z"/>','<path d="M11 1h2v2h2v2h-2v2c5-1 8 3 4 8l-1 4H8l-1-4C3 10 6 6 11 7V5H9V3h2zM5 19h14v3H5z"/>'];
+const icon=(p,c)=>`<svg viewBox="0 0 24 24" fill="${c>0?TH().w:TH().k}" stroke="${c>0?TH().k:TH().w}" stroke-width=".9" stroke-linejoin="round" aria-hidden="true">${ICON[p]}</svg>`;
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let S={moves:[],mode:'ai',level:2,me:1,turn:1,theme:0,snd:true,top:false,net:null}; /* net = {code,host,u,o,c,g,r}: room code, am I host, my id, opponent id, host color, game number, who resigned */
+const TH=()=>THEMES[S.theme];
+let sel=-1,opts=[],legal=[],over=null,job=0,busy=false,cur=20,showCur=false,san=[];
+
+/* ---------- دیمەنی 3D ---------- */
+if(!window.THREE){$('status').textContent='پەڕەکە نەکرایەوە. ئینتەرنێت بپشکنە و نوێی بکەرەوە.';throw new Error('three.js missing')}
+const cv=$('cv');let R;
+try{R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true})}catch(e){$('status').textContent='ئەم ئامێرە پشتگیری 3D ناکات';throw e}
+R.setPixelRatio(Math.min(devicePixelRatio||1,2));R.outputEncoding=THREE.sRGBEncoding;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene,cam=new THREE.PerspectiveCamera(32,1,.5,100);
+const col=h=>new THREE.Color(h).convertSRGBToLinear();
+{ /* studio light panels, baked into soft reflections */
+  const e=new THREE.Scene;e.add(new THREE.Mesh(new THREE.BoxGeometry(20,20,20),new THREE.MeshBasicMaterial({color:0x5c6066,side:THREE.BackSide})));
+  for(const[x,y,z,w,h,i]of[[0,9.500,0,9,9,5],[-9.500,4,2,6,5,4],[9.500,3,-3,3,8,3],[0,3,-9.500,10,3,2]]){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(i,i,i),side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);e.add(m)}
+  const p=new THREE.PMREMGenerator(R);scene.environment=p.fromScene(e,.03).texture;p.dispose()}
+const sun=new THREE.DirectionalLight(0xffffff,.66);sun.position.set(-5,11,4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-7,right:7,top:7,bottom:-7,near:1,far:26});sun.shadow.radius=5;sun.shadow.normalBias=.03;scene.add(sun);
+const mat=(r,o)=>new THREE.MeshPhysicalMaterial({roughness:r,metalness:0,envMapIntensity:.3,...o});
+const TEX={};for(const kind of['marble','wood']){const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d'),R1=(a,b)=>a+Math.random()*(b-a);g.fillStyle='#f4f4f4';g.fillRect(0,0,512,512);
+  if(kind==='marble'){g.filter='blur(14px)';for(let i=0;i<26;i++){g.fillStyle=`rgba(120,128,140,${R1(.05,.2)})`;g.beginPath();g.ellipse(R1(0,512),R1(0,512),R1(20,90),R1(10,40),R1(0,3),0,7);g.fill()}g.filter='none';
+    for(let i=0;i<20;i++){let x=R1(-40,512),y=R1(-40,512),a=R1(.4,1.1);g.strokeStyle=`rgba(88,96,110,${R1(.12,.42)})`;g.lineWidth=R1(.6,2.6);g.beginPath();g.moveTo(x,y);for(let k=0;k<26;k++){a+=R1(-.35,.35);x+=Math.cos(a)*16;y+=Math.sin(a)*16;g.lineTo(x,y)}g.stroke()}}
+  else for(let i=0;i<190;i++){const x=R1(0,512),w=R1(3,14),f=R1(1,2.5),q=R1(0,6);g.strokeStyle=`rgba(70,38,14,${R1(.05,.24)})`;g.lineWidth=R1(.6,3.4);g.beginPath();for(let y=0;y<=512;y+=16)g.lineTo(x+Math.sin(y/512*Math.PI*2*Math.round(f)+q)*w,y);g.stroke()}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;t.anisotropy=8;TEX[kind]=t}
+const M={i:mat(.3,{color:col('#fff3dc')}),e:mat(.15,{color:col('#0b0b0d'),clearcoat:1}),w:mat(.32,{clearcoat:.6,clearcoatRoughness:.2}),k:mat(.28,{clearcoat:.8,clearcoatRoughness:.15,envMapIntensity:.55}),F:mat(.4,{clearcoat:.4}),dot:new THREE.MeshBasicMaterial({transparent:true,opacity:.9})};
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.ShadowMaterial({opacity:.25}));floor.rotation.x=-Math.PI/2;floor.position.y=-.75;floor.receiveShadow=true;scene.add(floor);
+const rr=(w,r)=>{const s=new THREE.Shape,h=w/2;s.moveTo(-h+r,-h);s.lineTo(h-r,-h);s.quadraticCurveTo(h,-h,h,-h+r);s.lineTo(h,h-r);s.quadraticCurveTo(h,h,h-r,h);s.lineTo(-h+r,h);s.quadraticCurveTo(-h,h,-h,h-r);s.lineTo(-h,-h+r);s.quadraticCurveTo(-h,-h,-h+r,-h);return s};
+const flat=(s,d,b)=>new THREE.ExtrudeGeometry(s,{depth:d,bevelEnabled:true,bevelSize:b,bevelThickness:b,bevelSegments:4,curveSegments:10}).rotateX(-Math.PI/2);
+const slab=new THREE.Mesh(flat(rr(8.900,.5),.26,.08),M.F);slab.position.y=-.42;slab.castShadow=slab.receiveShadow=true;scene.add(slab);
+const px=s=>(s&7)-3.500,pz=s=>3.500-(s>>4),tiles={},pickables=[];
+{const g=flat(rr(.9,.07),.07,.025);for(let s=0;s<120;s++){if(s&136)continue;const m=new THREE.Mesh(g,mat(.45));m.position.set(px(s),-.095,pz(s));m.receiveShadow=true;m.userData.s=s;tiles[s]=m;{m.geometry=g.clone();const u=m.geometry.attributes.uv,a=Math.random(),b=Math.random();for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*.6+a,u.getY(i)*.6+b)}scene.add(m);pickables.push(m)}}
+const labels=[];
+for(let i=0;i<8;i++)for(const[t,x,z,r]of[['abcdefgh'[i],i-3.500,4.260,0],['abcdefgh'[i],i-3.500,-4.260,Math.PI],[i+1,-4.260,3.500-i,0],[i+1,4.260,3.500-i,Math.PI]]){
+  const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.fillStyle='#fff';g.font='600 46px Vazirmatn,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,32,34);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(.3,.3),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,opacity:.75,depthWrite:false}));m.rotation.set(-Math.PI/2,0,r);m.position.set(x,-.07,z);scene.add(m);labels.push(m)}
+
+/* ---------- داشەکان ---------- */
+const GEO=[];
+{const lathe=f=>{const p=new THREE.Path;p.moveTo(.001,0);f(p);return new THREE.LatheGeometry(p.getPoints(14),48)};
+ const foot=(p,r,n,h)=>{p.lineTo(r-.02,0);p.quadraticCurveTo(r,0,r,.03);p.lineTo(r,.08);p.quadraticCurveTo(r,.12,r-.05,.135);p.bezierCurveTo(n+.03,.2,n+.01,h*.5,n,h)};
+ const ring=(p,n,r,y)=>{p.lineTo(r-.03,y);p.quadraticCurveTo(r,y+.03,r-.03,y+.06);p.lineTo(n,y+.075)};
+ const ball=(r,y)=>new THREE.SphereGeometry(r,32,24).translate(0,y,0),box=(w,h,d,y)=>new THREE.BoxGeometry(w,h,d).translate(0,y,0);
+ GEO[1]=[lathe(p=>{foot(p,.3,.1,.46);ring(p,.09,.18,.46);p.lineTo(.001,.54)}),ball(.175,.67)];
+ const cren=[];for(let i=0;i<5;i++){const s=new THREE.Shape,a=i*Math.PI*.4,b=a+.8;s.absarc(0,0,.275,a,b,false);s.absarc(0,0,.17,b,a,true);cren.push(new THREE.ExtrudeGeometry(s,{depth:.12,bevelEnabled:false,curveSegments:10}).rotateX(-Math.PI/2).translate(0,.86,0))}
+ GEO[4]=[lathe(p=>{foot(p,.35,.19,.6);p.quadraticCurveTo(.2,.68,.265,.7);p.quadraticCurveTo(.28,.71,.28,.73);p.lineTo(.28,.86);p.lineTo(.17,.865);p.lineTo(.165,.8);p.lineTo(.001,.8)}),...cren];
+ const plinth=()=>lathe(p=>{p.lineTo(.34,0);p.quadraticCurveTo(.365,0,.365,.03);p.lineTo(.365,.08);p.quadraticCurveTo(.365,.12,.31,.135);p.lineTo(.29,.17);p.quadraticCurveTo(.28,.19,.25,.19);p.lineTo(.001,.19)});
+ const egg=(x,y,z,a,b,c,ry=0,rz=0)=>new THREE.SphereGeometry(1,30,22).scale(a,b,c).rotateZ(rz).rotateY(ry).translate(x,y,z),as=(g,m)=>(g.mat=m,g);
+ /* a tube that narrows from r0 to r1 */
+ const horn=(pts,r0,r1)=>{const c=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p))),n=22,g=new THREE.TubeGeometry(c,n,1,14),q=g.attributes.position,v=new THREE.Vector3;for(let i=0;i<=n;i++){const o=c.getPointAt(i/n),k=r0+(r1-r0)*i/n;for(let j=0;j<15;j++){const m=i*15+j;v.fromBufferAttribute(q,m).sub(o).multiplyScalar(k).add(o);q.setXYZ(m,v.x,v.y,v.z)}}return g};
+ /* فیل: لاشە، قاچ، سەر، گوێ، خەرتوومی بەرزکراوە، کەڵبە و کلک */
+ GEO[3]=[plinth(),egg(-.08,.6,0,.27,.215,.19),egg(-.2,.58,0,.16,.19,.175),egg(.19,.76,0,.15,.17,.135,0,-.25),egg(.15,.87,0,.1,.075,.1),
+  horn([[.28,.76,0],[.38,.68,0],[.45,.72,0],[.47,.86,0],[.42,1,0],[.45,1.100,0]],.082,.034),egg(.45,1.100,0,.036,.036,.036),
+  horn([[-.34,.66,0],[-.39,.56,0],[-.38,.44,0]],.018,.012),egg(-.38,.43,0,.022,.035,.022)];
+ for(const z of[-1,1]){GEO[3].push(egg(.09,.74,z*.19,.125,.17,.026,z*-.5,.12),as(horn([[.27,.68,z*.08],[.36,.61,z*.1],[.46,.62,z*.105]],.024,.006),'i'),as(egg(.29,.81,z*.098,.018,.018,.014),'e'));
+  for(const x of[-.22,.09])GEO[3].push(new THREE.CylinderGeometry(.068,.078,.34,20).translate(x,.35,z*.105))}
+ GEO[5]=[lathe(p=>{foot(p,.37,.12,.86);ring(p,.11,.22,.86);p.bezierCurveTo(.13,1.050,.2,1.150,.27,1.270);p.lineTo(.23,1.290);p.quadraticCurveTo(.12,1.260,.001,1.340)}),ball(.075,1.390)];
+ for(let i=0;i<9;i++)GEO[5].push(new THREE.SphereGeometry(.045,14,10).translate(.25*Math.cos(i*Math.PI/4.500),1.290,.25*Math.sin(i*Math.PI/4.500)));
+ GEO[6]=[lathe(p=>{foot(p,.38,.13,.96);ring(p,.12,.23,.96);p.bezierCurveTo(.14,1.120,.19,1.250,.25,1.360);p.quadraticCurveTo(.25,1.390,.22,1.400);p.quadraticCurveTo(.14,1.480,.001,1.490)}),box(.075,.27,.075,1.600),box(.21,.075,.075,1.620)];
+ const h=new THREE.Shape;h.moveTo(-.2,0);h.bezierCurveTo(-.36,.36,-.26,.68,-.07,.78);h.lineTo(-.03,.91);h.lineTo(.06,.78);h.quadraticCurveTo(.2,.7,.33,.5);h.quadraticCurveTo(.37,.4,.27,.36);h.quadraticCurveTo(.2,.35,.15,.41);h.quadraticCurveTo(.07,.43,.02,.4);h.bezierCurveTo(.06,.28,.2,.2,.2,0);h.closePath();
+ const hd=new THREE.ExtrudeGeometry(h,{depth:.13,bevelEnabled:true,bevelSize:.045,bevelThickness:.06,bevelSegments:8,curveSegments:20}).translate(0,.19,-.065),hp=hd.attributes.position;
+ for(let i=0;i<hp.count;i++){const x=hp.getX(i),y=hp.getY(i);hp.setZ(i,hp.getZ(i)*(1+Math.max(0,.55-y)*1.300-Math.max(0,x-.05)*1.150-Math.max(0,y-.9)*1.500))}hd.computeVertexNormals();
+ GEO[2]=[plinth(),hd];for(let i=0;i<8;i++){const t=i/7;GEO[2].push(egg(-.285+.23*t*t+.02*Math.sin(t*3),.4+.62*t,0,.062,.066,.05,0,.5))}
+ for(const z of[-1,1])GEO[2].push(as(egg(.09,.86,z*.108,.024,.022,.016),'e'),as(egg(.32,.69,z*.066,.012,.014,.012),'e'),egg(-.02,1.060,z*.055,.03,.075,.022,0,.15),egg(.05,.72,z*.085,.1,.12,.045))}
+let pcs={};
+function piece(p,s){const g=new THREE.Group,a=Math.abs(p);for(const q of GEO[a]){const m=new THREE.Mesh(q,M[q.mat]||(p>0?M.w:M.k));m.castShadow=m.receiveShadow=true;m.userData.g=g;g.add(m)}
+  if(a===3)g.scale.setScalar(1.12);if(a===2||a===3)g.rotation.y=p>0?Math.PI*.14:Math.PI*1.160;g.position.set(px(s),0,pz(s));g.userData.s=s;scene.add(g);return g}
+function sync(){for(const s in pcs)scene.remove(pcs[s]);pcs={};tw=[];for(let s=0;s<120;s++)if(!(s&136)&&G.B[s])pcs[s]=piece(G.B[s],s);dirty=true}
+const marks=new THREE.Group;scene.add(marks);
+const gDot=new THREE.CylinderGeometry(.13,.13,.03,28),gRing=new THREE.TorusGeometry(.41,.035,10,44).rotateX(Math.PI/2),gCur=new THREE.TorusGeometry(.46,.025,8,4).rotateX(Math.PI/2).rotateY(Math.PI/4);
+
+/* ---------- کامێرا ---------- */
+let az=0,pol=.72,zoom=1,W=1,H=1,dirty=true,tw=[],view=null;
+const corners=[];for(const x of[-4.550,4.550])for(const z of[-4.550,4.550])for(const y of[-.4,1.100])corners.push(new THREE.Vector3(x,y,z));
+const v3=new THREE.Vector3;
+function place(d){cam.position.set(d*Math.sin(pol)*Math.sin(az),d*Math.cos(pol),d*Math.sin(pol)*Math.cos(az));cam.up.set(0,1,0);cam.lookAt(0,0,0);cam.updateMatrixWorld();
+  let a=9,b=-9,c=9,e=-9;for(const p of corners){v3.copy(p).project(cam);a=Math.min(a,v3.x);b=Math.max(b,v3.x);c=Math.min(c,v3.y);e=Math.max(e,v3.y)}return[a,b,c,e]}
+function frame(){cam.clearViewOffset();cam.aspect=W/H;cam.updateProjectionMatrix();let lo=8,hi=60,q;for(let i=0;i<16;i++){const m=(lo+hi)/2;q=place(m);if(q[1]-q[0]>1.940||q[3]-q[2]>1.900)lo=m;else hi=m}
+  q=place(hi/zoom);cam.setViewOffset(W,H,(q[0]+q[1])/4*W,-(q[2]+q[3])/4*H,W,H)}
+const ro=new ResizeObserver(()=>{W=Math.max(1,$('stage').clientWidth);H=Math.max(1,$('stage').clientHeight);R.setSize(W,H,false);dirty=true});ro.observe($('stage'));
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const tween=(ms,f,end)=>{if(still){f(1);end&&end();dirty=true;return}tw.push({t0:performance.now(),ms,f,end})};
+function look(to,p){view={};const me=view,a0=az,p0=pol,z0=zoom;let d=(to-a0)%(2*Math.PI);if(d>Math.PI+.01)d-=2*Math.PI;if(d<-Math.PI-.01)d+=2*Math.PI;tween(800,t=>{if(view!==me)return;t=ease(t);az=a0+d*t;pol=p0+(p-p0)*t;zoom=z0+(1-z0)*t})}
+const home=()=>S.top?.02:W<H?.66:.72;
+let sideUp=1;const face=c=>{sideUp=c;look(c>0?0:Math.PI,home());bars()};
+function loop(now){requestAnimationFrame(loop);if(tw.length){dirty=true;for(const x of[...tw]){const t=Math.max(0,Math.min(1,(now-x.t0)/x.ms));x.f(t);if(t===1){const i=tw.indexOf(x);if(i>=0)tw.splice(i,1);x.end&&x.end()}}}
+  if(dirty){dirty=false;frame();R.render(scene,cam)}}
+
+/* ---------- ڕەنگ و نیشانەکان ---------- */
+function paint(){const t=TH(),last=S.moves[S.moves.length-1],bad=G.check()?G.K[G.side]:-1;
+  for(const s in tiles){const n=+s,dk=((n&7)+(n>>4))%2===0,c=col(dk?t.D:t.L);if(last!==undefined&&(n===(last&127)||n===(last>>7&127)))c.lerp(col(t.acc),.42);if(n===sel)c.copy(col(t.acc));if(n===bad)c.copy(col('#e5383b'));tiles[s].material.color=c}
+  while(marks.children.length)marks.remove(marks.children[0]);
+  const put=(g,s)=>{const m=new THREE.Mesh(g,M.dot);m.position.set(px(s),.035,pz(s));marks.add(m)};
+  for(const s of new Set(opts.map(m=>m>>7&127)))put(G.B[s]||opts.some(m=>(m>>7&127)===s&&m>>17===1)?gRing:gDot,s);
+  if(showCur)put(gCur,cur);dirty=true}
+function theme(){const t=TH(),r=document.documentElement.style;for(const[k,v]of[['--a',t.a],['--b',t.b],['--ink',t.ink],['--acc',t.acc],['--sheet',t.sheet],['--chip',t.day?'rgba(30,20,10,.09)':'rgba(255,255,255,.14)']])r.setProperty(k,v);
+  document.body.style.colorScheme=t.day?'light':'dark';for(const m of[M.w,M.k,...Object.values(tiles).map(x=>x.material)]){const pc=m===M.w||m===M.k,me=pc&&t.f==='metal';m.map=TEX[t.f]||(pc?null:TEX.marble);m.metalness=me?(m===M.w?.75:.35):0;m.roughness=me?.26:t.f==='wood'?.5:pc?.24:.4;m.envMapIntensity=me?.95:pc?.45:.3;m.clearcoat=pc?(t.f==='wood'?.35:.8):0;m.needsUpdate=true}
+  document.querySelector('#sW+span').textContent=t.wn;document.querySelector('#sB+span').textContent=t.kn;M.w.color=col(t.w);M.k.color=col(t.k);M.F.color=col(t.F);M.dot.color=col(t.acc);floor.material.opacity=t.day?.2:.32;
+  $('themes').innerHTML=THEMES.map((x,i)=>`<button data-i="${i}" id="th${i}" aria-label="ڕەنگی ${x.n}" title="${x.n}" aria-pressed="${i===S.theme}"><i style="background:linear-gradient(135deg,${x.L} 50%,${x.b} 50%)"></i></button>`).join('');paint();bars()}
+
+/* ---------- یاری ---------- */
+const mine=()=>S.mode==='two'||(G.side===S.me&&(S.mode==='ai'||(S.net.g>0&&!!S.net.o)));
+const solo=()=>S.mode!=='two';
+const who=c=>c>0?TH().wn:TH().kn;
+function result(){if(S.mode==='net'&&S.net.r)return{w:-S.net.r,t:'وازهێنان',p:''};if(!legal.length)return G.check()?{w:-G.side,t:'کش و مات',p:`${who(-G.side)} یارییەکەی بردەوە.`}:{w:0,t:'یەکسان',p:`${who(G.side)} هیچ جووڵەیەکی نەماوە و کشیش نییە.`};
+  if(G.half>=100)return{w:0,t:'یەکسان',p:'٥٠ جووڵە بەبێ گرتن و جووڵەی سەرباز تێپەڕی.'};
+  let mi=0,big=0,bc=new Set,kn=0;for(let s=0;s<120;s++){if(s&136)continue;const a=Math.abs(G.B[s]);if(a===2){mi++;kn++}else if(a===3){mi++;bc.add(((s&7)+(s>>4))%2)}else if(a&&a<6)big++}
+  if(!big&&(mi<2||(!kn&&bc.size===1)))return{w:0,t:'یەکسان',p:'داشەکان بەش ناکەن بۆ کش و مات.'};
+  if((reps[G.key()]||0)>=3)return{w:0,t:'یەکسان',p:'هەمان دۆخ سێ جار دووبارە بووەوە.'};return null}
+let reps={};
+function note(m){const f=m&127,t=m>>7&127,p=Math.abs(G.B[f]),sq=s=>'abcdefgh'[s&7]+((s>>4)+1),cap=G.B[t]||m>>17===1;if(m>>17===2)return t>f?'O-O':'O-O-O';
+  let d='';if(p>1&&p<6){const o=legal.filter(x=>x!==m&&(x>>7&127)===t&&G.B[x&127]===G.B[f]).map(x=>x&127);if(o.length)d=o.every(x=>(x&7)!==(f&7))?sq(f)[0]:o.every(x=>x>>4!==f>>4)?sq(f)[1]:sq(f)}
+  return(p===1?(cap?sq(f)[0]:''):' PNBRQK'[p])+d+(cap?'x':'')+sq(t)+(m>>14&7?'='+' PNBRQK'[m>>14&7]:'')}
+function push(m){let n=note(m);G.make(m);legal=G.legal();const k=G.key();reps[k]=(reps[k]||0)+1;san.push(n+(G.check()?legal.length?'+':'#':''))}
+function replay(){G.reset();reps={[G.key()]:1};san=[];legal=G.legal();const ok=[];for(const m of S.moves){if(!legal.includes(m))break;push(m);ok.push(m)}S.moves=ok}
+function play(m){const f=m&127,t=m>>7&127,x=m>>17,c=G.side,g=pcs[f],vs=x===1?t-16*c:t,v=pcs[vs];S.moves.push(m);push(m);over=result();if(S.mode==='net')link&&link.send();
+  delete pcs[f];if(v){delete pcs[vs];tween(260,q=>{const u=1-q;v.scale.set(u||.001,u||.001,u||.001);v.position.y=q*.5},()=>scene.remove(v))}
+  pcs[t]=g;g.userData.s=t;busy=true;const my=job;
+  const y0=g.position.y,hop=Math.abs(G.B[t])===2||v?.9:.35;
+  tween(420,q=>{const e=ease(q);g.position.set(px(f)+(px(t)-px(f))*e,y0*(1-e)+Math.sin(Math.PI*e)*hop,pz(f)+(pz(t)-pz(f))*e)},()=>{if(my!==job)return;busy=false;click(v?1:0);if(m>>14&7){scene.remove(g);pcs[t]=piece(G.B[t],t)}next()});
+  if(x===2){const k=t>f,a=k?t+1:t-2,b=k?t-1:t+1,r=pcs[a];delete pcs[a];pcs[b]=r;r.userData.s=b;tween(420,q=>{r.position.x=px(a)+(px(b)-px(a))*ease(q)})}
+  sel=-1;opts=[];paint();text();save()}
+function next(){text();paint();if(late){const x=late;late=null;heard(x);if(busy)return}if(over){setTimeout(()=>{if(over)end()},still?0:500);return}
+  if(S.mode==='two'){if(+S.turn&&G.side!==sideUp)face(G.side)}else if(S.mode==='ai'&&G.side!==S.me)ai()}
+function end(){$('tEnd').textContent=over.t;$('pEnd').textContent=solo()&&over.w?(over.w===S.me?'پیرۆزە، تۆ بردتەوە!':S.mode==='ai'?'ئەمجارە کۆمپیوتەر بردییەوە.':'ئەمجارە هاوڕێکەت بردییەوە.'):over.p;open('dEnd')}
+let wk=null;try{wk=new Worker(URL.createObjectURL(new Blob([Engine.toString()+';onmessage=e=>{const g=Engine();for(const m of e.data.m)g.make(m);postMessage({id:e.data.id,m:g.think(e.data.l)})}'],{type:'text/javascript'})));wk.onmessage=e=>got(e.data);wk.onerror=()=>{wk=null;local()}}catch(e){wk=null}
+const local=()=>{const id=job;if(over||G.side===S.me||S.mode!=='ai')return;setTimeout(()=>{if(id!==job)return;const g=Engine();for(const m of S.moves)g.make(m);got({id,m:g.think(+S.level)})},60)};
+let since=0;
+function ai(){since=performance.now();if(wk)wk.postMessage({id:job,m:S.moves,l:+S.level});else local()}
+function got(d){const id=d.id;setTimeout(()=>{if(id===job&&!over&&G.side!==S.me&&legal.includes(d.m))play(d.m)},Math.max(0,450-(performance.now()-since)))}
+function restart(){job++;busy=false;over=null;sel=-1;opts=[];replay();over=result();sync();text();paint();bars();save()}
+function text(){const s=$('status');let t;if(over)t=over.w?over.t+'، '+who(over.w)+' بردییەوە':'یەکسان';else if(S.mode==='net'&&!live)t=S.net.o?'هاوڕێکەت پچڕاوە، چاوەڕێ بە…':S.net.host?'چاوەڕێی هاوڕێ… کۆد '+S.net.code:'پەیوەندی دەکرێت…';else{t=solo()?(G.side===S.me?'نۆرەی تۆیە':S.mode==='ai'?'کۆمپیوتەر بیر دەکاتەوە…':'نۆرەی هاوڕێکەتە'):'نۆرەی '+who(G.side);if(G.check())t='کش! '+t}
+  s.textContent=t;s.className=over||G.check()?'hot':'';$('bUndo').querySelector('span').textContent=S.mode==='net'?'وازهێنان':'گەڕانەوە';$('bUndo').disabled=S.mode==='net'?!!over||!S.net.o:!S.moves.length||(S.mode==='ai'&&S.me<0&&S.moves.length<2);
+  let h='';for(let i=0;i<san.length;i+=2)h+=`<span><i>${i/2+1}.</i>${san[i]} ${san[i+1]||''}</span>`;$('moves').innerHTML=h;$('moves').scrollLeft=1e6;bars()}
+function bars(){const n={1:[0,0,0,0,0,0,0],[-1]:[0,0,0,0,0,0,0]};for(const x of G.st){const c=x[1]||(x[0]>>17===1?0:0);if(c)n[Math.sign(c)][Math.abs(c)]++}
+  G.st.forEach((x,i)=>{if(x[0]>>17===1)n[i%2?1:-1][1]++});
+  let d=0;for(let s=0;s<120;s++)if(!(s&136))d+=Math.sign(G.B[s])*VAL[Math.abs(G.B[s])];
+  for(const[id,c]of[['capBot',sideUp],['capTop',-sideUp]]){let h=`<span>${solo()?(c===S.me?'تۆ':S.mode==='ai'?'کۆمپیوتەر':'هاوڕێکەت'):who(c)}</span>`;for(const p of[5,4,3,2,1])h+=icon(p,-c).repeat(n[-c][p]);if(d*c>0)h+=`<b dir="ltr">+${d*c}</b>`;$(id).innerHTML=h}}
+function tap(s){if(busy||over||!mine()||s<0)return;const o=opts.filter(m=>(m>>7&127)===s);
+  if(o.length){if(o.length>1){$('pick').innerHTML=[5,4,3,2].map(p=>`<button data-p="${p}">${icon(p,G.side)}${NAME[p]}</button>`).join('');$('pick').onclick=e=>{const b=e.target.closest('button');if(!b)return;shut('dPro');play(o.find(m=>(m>>14&7)===+b.dataset.p))};open('dPro')}else play(o[0]);return}
+  if(sel>=0&&pcs[sel])lift(pcs[sel],0);
+  if(s!==sel&&G.B[s]*G.side>0){sel=s;opts=legal.filter(m=>(m&127)===s);lift(pcs[s],.22)}else{sel=-1;opts=[]}paint()}
+const lift=(g,y)=>{const a=g.position.y,s=g.userData.s;tween(140,t=>{if(g.userData.s===s&&!busy)g.position.y=a+(y-a)*t})};
+
+/* ---------- دەنگ ---------- */
+let ac;function click(hard){if(!S.snd)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext);ac.resume();const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(hard?260:420,t);o.frequency.exponentialRampToValueAtTime(hard?70:150,t+.09);g.gain.setValueAtTime(hard?.4:.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.13);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.14)}catch(e){}}
+
+/* ---------- دەستلێدان ---------- */
+const ray=new THREE.Raycaster,P=new Map;let moved=0,pinch=0;
+function at(e){const r=cv.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},cam);
+  const tile=ray.intersectObjects(pickables)[0],h=ray.intersectObjects(Object.values(pcs),true)[0];
+  /* a tap on a legal square wins over a tall piece standing in front of it */
+  if(tile&&opts.some(m=>(m>>7&127)===tile.object.userData.s))return tile.object.userData.s;
+  return h?h.object.userData.g.userData.s:tile?tile.object.userData.s:-1}
+cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catch(_){}P.set(e.pointerId,[e.clientX,e.clientY]);if(P.size===1)moved=0;else{moved=99;pinch=0}});
+cv.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];
+  if(P.size===1){if(moved<8){moved=Math.hypot(dx,dy);if(moved<8)return}else{view=null;az-=dx*.007;pol=Math.max(.02,Math.min(1.350,pol-dy*.006))}p[0]=e.clientX;p[1]=e.clientY}
+  else{p[0]=e.clientX;p[1]=e.clientY;const[a,b]=[...P.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch){view=null;zoom=Math.max(.7,Math.min(2.500,zoom*d/pinch))}pinch=d}dirty=true});
+cv.addEventListener('blur',()=>{if(showCur){showCur=false;paint()}});
+cv.addEventListener('pointerup',e=>{const one=P.size===1;P.delete(e.pointerId);pinch=0;if(one&&moved<8){if(showCur){showCur=false;paint()}tap(at(e))}});
+cv.addEventListener('pointercancel',e=>{P.delete(e.pointerId);pinch=0});
+cv.addEventListener('wheel',e=>{e.preventDefault();view=null;zoom=Math.max(.7,Math.min(2.500,zoom*Math.exp(-e.deltaY*.001)));dirty=true},{passive:false});
+cv.addEventListener('keydown',e=>{const d={ArrowUp:16,ArrowDown:-16,ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();showCur=true;const n=cur+d*sideUp;if(!(n&136))cur=n;paint()}else if(e.key==='Enter'||e.key===' '){e.preventDefault();showCur=true;tap(cur)}});
+
+/* ---------- پەنجەرە و دوگمەکان ---------- */
+let back;const open=i=>{back=document.activeElement;$(i).hidden=false;const b=$(i).querySelector('input:checked,button');b&&b.focus({preventScroll:true})},shut=i=>{$(i).hidden=true;back&&back.focus&&back.focus({preventScroll:true})};
+const form=$('dNew').querySelector('form'),swap=()=>{const m=form.mode.value,j=m==='net'&&form.role.value==='g';$('lvlOpts').hidden=m!=='ai';$('meOpts').hidden=m==='two'||j;$('twoOpts').hidden=m!=='two';$('netOpts').hidden=m!=='net';$('codeOpts').hidden=!j;$('codeErr').textContent=''};
+form.onchange=swap;
+$('bNew').onclick=()=>{form.mode.value=S.mode;form.level.value=S.level;form.me.value=S.me;form.turn.value=+S.turn;swap();open('dNew')};
+form.onsubmit=e=>{e.preventDefault();if(form.mode.value==='net'){
+  if(form.role.value==='h'){shut('dNew');room(String(Math.floor(1e5+Math.random()*9e5)),true,+form.me.value);return}
+  const c=digits($('code').value);if(c.length!==6){$('codeErr').textContent='کۆدەکە دەبێت ٦ ژمارە بێت.';$('code').focus();return}shut('dNew');room(c,false,1);return}
+  quit();Object.assign(S,{mode:form.mode.value,level:+form.level.value,me:+form.me.value,turn:+form.turn.value,moves:[]});shut('dNew');begin()};
+const begin=()=>{restart();face(solo()?S.me:1);next()};
+$('xNew').onclick=()=>shut('dNew');$('xEnd').onclick=()=>shut('dEnd');$('again').onclick=()=>{shut('dEnd');if(S.mode==='net'){fresh(S.net.g+1,-S.net.c,[]);link&&link.send();return}S.moves=[];begin()};
+addEventListener('keydown',e=>{if(e.key==='Escape')for(const i of['dNew','dPro','dEnd','dNet','dRes'])if(!$(i).hidden)shut(i);
+  if(e.key==='Tab'){const d=document.querySelector('.veil:not([hidden])');if(d){const f=[...d.querySelectorAll('button,input')].filter(x=>x.offsetParent&&(x.type!=='radio'||x.checked)),a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}}}});
+$('bUndo').onclick=()=>{if(S.mode==='net'){open('dRes');return}if(!S.moves.length)return;S.moves.pop();if(S.mode==='ai'&&(S.moves.length%2===0?1:-1)!==S.me)S.moves.pop();restart();next()};
+const setView=()=>{$('bView').querySelector('span').textContent=S.top?'3D':'لە سەرەوە'};
+$('bView').onclick=()=>{S.top=!S.top;setView();look(sideUp>0?0:Math.PI,home());save()};
+$('bFlip').onclick=()=>face(-sideUp);
+const setSnd=()=>{$('bSnd').setAttribute('aria-pressed',S.snd);$('wave').setAttribute('d',S.snd?'M16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11':'m17 10 4 4m0-4-4 4')};
+$('bSnd').onclick=()=>{S.snd=!S.snd;setSnd();click(0);save()};
+$('themes').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.theme=+b.dataset.i;theme();$('th'+S.theme).focus({preventScroll:true});save()};
+
+/* ---------- ئۆنلاین ----------
+   Both phones keep sending their whole game state, so a lost message or a reload repairs itself.
+   Inside Claude it travels through the page's "room"; on any other website, straight between the two phones with PeerJS. */
+let link=null,live=false,late=null;
+const digits=t=>t.replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776).replace(/\D/g,'');
+const inClaude=()=>!!(window.claude&&window.claude.use);
+const packet=()=>{const n=S.net;return{h:n.host?1:0,u:n.u,o:n.o,g:n.g,c:n.c,r:n.r,m:S.moves}};
+const say=t=>{$('nNet').textContent=t};
+function quit(){if(link){link.close();link=null}live=false;late=null;S.net=null;if(/^#r-/.test(location.hash))try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
+function room(code,host,c){quit();S.mode='net';S.net={code,host,u:Math.random().toString(36).slice(2,12),o:'',c,g:host?1:0,r:0};S.moves=[];S.me=host?c:-c;begin();connect();
+  $('tNet').textContent=host?'ژوورەکەت کرایەوە':'چوونە ژوورەوە';$('pNet').textContent=host?(inClaude()?'ئەم کۆدە بۆ هاوڕێکەت بنێرە. ئەویش هەمان پەڕە دەکاتەوە و کۆدەکە دەنووسێت:':'ئەم کۆدە یان لینکەکە بۆ هاوڕێکەت بنێرە:'):'کۆدی ژوور:';
+  $('big').textContent=code;$('cpNet').hidden=!host;$('cpNet').textContent=inClaude()?'کۆپیکردنی کۆد':'کۆپیکردنی لینک';say(host?'چاوەڕێی هاوڕێکەت دەکەین…':'پەیوەندی دەکرێت…');open('dNet')}
+function fresh(g,c,m){const n=S.net;n.g=g;n.c=c;n.r=0;S.me=n.host?c:-c;S.moves=m;$('dEnd').hidden=true;$('dRes').hidden=true;$('dPro').hidden=true;begin()}
+function status(on){if(!S.net||on===live)return;live=on;if(on){if(!$('dNet').hidden)shut('dNet');click(0)}text()}
+function heard(d){const n=S.net;if(!n||!d||typeof d!=='object'||d.u===n.u||!!d.h===!!n.host||typeof d.u!=='string'||d.u.length>20)return;
+  if(n.host){if(!n.o){n.o=d.u;link&&link.send();save()}if(d.u!==n.o)return}
+  else{if(d.o&&d.o!==n.u){say('ئەم ژوورە پڕە، دوو کەسی تێدایە.');return}if(!d.o)return;n.o=d.u}
+  const m=Array.isArray(d.m)&&d.m.length<1500&&d.m.every(Number.isInteger)?d.m:[],g=Number.isInteger(d.g)?d.g:0,c=d.c===-1?-1:1;
+  status(true);
+  if(g>n.g){fresh(g,c,m);return}
+  if(g<n.g)return;if(busy){late=d;return}
+  if(m.length>S.moves.length&&S.moves.every((x,i)=>x===m[i])){const x=m[S.moves.length];
+    if(m.length===S.moves.length+1&&G.side!==S.me&&legal.includes(x)){play(x);if(d.r)late=d;return}
+    if(m.length>S.moves.length+1){S.moves=m;begin();return}return}
+  if(d.r===-S.me&&!n.r&&!over){n.r=d.r;$('dRes').hidden=true;$('dPro').hidden=true;over=result();next();save()}}
+async function connect(){const n=S.net,mk=inClaude()?viaClaude:viaPeer;try{const l=await mk(n);if(S.net!==n){l.close();return}link=l;l.send()}catch(e){if(S.net===n)say(inClaude()?'لێرەدا یاری ئۆنلاین ناکرێت. هاوڕێکەت دەبێت بانگهێشت کرابێت و بە هەژماری Claude چووبێتە ژوورەوە.':'پەیوەندی نەکرا. ئینتەرنێت بپشکنە و دووبارە هەوڵ بدەرەوە.')}}
+async function viaClaude(n){const lobby=await window.claude.use('room');if(!lobby)throw 0;const rm=await lobby.join('chess-'+n.code);
+  rm.onPeers(({peers})=>{const ps=peers.filter(p=>!p.sameTab&&p.presence.chess);for(const p of ps)heard(p.presence.chess);if(S.net===n)status(ps.some(p=>p.presence.chess.u===n.o))},()=>status(false));
+  return{send(){if(S.net===n)rm.presence({chess:packet()}).catch(()=>{})},close(){rm.leave().catch(()=>{})}}}
+const script=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=()=>{e.remove();no(1)};document.head.append(e)});
+async function viaPeer(n){if(!window.Peer)await script('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js');
+  const id='zirak-chess-'+n.code,opt=window.PEER_OPTIONS||{};let peer,dead=false,born=0,last=0,cs=new Set;
+  const hook=c=>{cs.add(c);c.on('open',()=>c.send(packet()));c.on('data',d=>{if(dead)return;const real=!n.host||!n.o||(d&&d.u===n.o);if(real)last=Date.now();heard(d)});c.on('close',()=>cs.delete(c));c.on('error',()=>cs.delete(c))};
+  const make=()=>{if(dead)return;born=Date.now();cs=new Set;try{peer&&peer.destroy()}catch(e){}
+    peer=n.host?new Peer(id,opt):new Peer(opt);peer.on('open',()=>{if(!n.host)hook(peer.connect(id,{reliable:true}))});peer.on('connection',hook);
+    peer.on('error',e=>{if(e.type==='peer-unavailable')say('ئەم ژوورە نەدۆزرایەوە. دڵنیابە کۆدەکە ڕاستە و هاوڕێکەت پەڕەکەی کراوەیە.');else if(e.type==='network'||e.type==='server-error')say('ئینتەرنێت لاوازە، دووبارە هەوڵ دەدەین…')})};
+  const send=()=>{for(const c of cs)if(c.open)try{c.send(packet())}catch(e){}};
+  const beat=()=>{if(dead)return;send();const t=Date.now(),ok=t-last<11000;status(ok);if(ok&&!n.host)return;
+    if(n.host){if(peer.destroyed){if(t-born>4000)make()}else if(peer.disconnected&&t-born>4000){born=t;try{peer.reconnect()}catch(e){make()}}}else if(t-born>11000||(peer.destroyed&&t-born>4000))make()};
+  const timer=setInterval(beat,3000),wake=()=>{if(!document.hidden)beat()};document.addEventListener('visibilitychange',wake);make();
+  return{send,close(){dead=true;clearInterval(timer);document.removeEventListener('visibilitychange',wake);try{peer.destroy()}catch(e){}}}}
+$('xNet').onclick=()=>shut('dNet');$('xRes').onclick=()=>shut('dRes');
+$('yRes').onclick=()=>{shut('dRes');if(!S.net||over)return;S.net.r=S.me;over=result();link&&link.send();next();save()};
+$('cpNet').onclick=async()=>{const t=inClaude()?S.net.code:location.href.split('#')[0]+'#r-'+S.net.code;try{await navigator.clipboard.writeText(t);say('کۆپی کرا. بۆ هاوڕێکەتی بنێرە.')}catch(e){say(t)}};
+function save(){try{localStorage.setItem('chess3d',JSON.stringify(S))}catch(e){}}
+function start(d){if(!d||!Array.isArray(d.moves)){try{d=JSON.parse(localStorage.getItem('chess3d'))}catch(e){}}
+  if(d&&Array.isArray(d.moves))for(const k in S)if(typeof d[k]===typeof S[k])S[k]=d[k];if(!THEMES[S.theme])S.theme=0;if(![1,2,3].includes(+S.level))S.level=2;
+  if(S.mode==='net'&&!(S.net&&/^\d{6}$/.test(S.net.code)&&S.net.u)){S.mode='ai';S.net=null;S.moves=[]}if(S.mode!=='net')S.net=null;
+  replay();over=result();W=$('stage').clientWidth||1;H=$('stage').clientHeight||1;sideUp=solo()?S.me:+S.turn?G.side:1;az=sideUp>0?0:Math.PI;pol=home();theme();sync();setView();setSnd();text();if(!over)next();requestAnimationFrame(loop);
+  const h=/^#r-(\d{6})$/.exec(location.hash);if(h&&!(S.net&&S.net.code===h[1]))room(h[1],false,1);else if(S.net)connect()}
+const hot=window.claude&&window.claude.hot;if(hot&&hot.snapshot)hot.snapshot(()=>S);if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data);
+}
+</script>
+</body>
+</html>
