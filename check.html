@@ -6,7 +6,10 @@
 <script>
 {const U=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt'];
 const sum=document.getElementById('sum'),list=document.getElementById('list');let ok=0,done=0;
-const end=()=>{if(done===U.length)sum.textContent=ok?`باشە: ${ok} لە ${U.length} سێرڤەر کار دەکات. یاری ئۆنلاین دەکرێت.`:'هیچ سێرڤەرێک نەگەیشترا. هێڵێکی تر یان Wi-Fi تاقی بکەرەوە.'};
+const end=()=>{if(done===U.length+1)sum.textContent=ok?`باشە: ${ok} لە ${U.length+1} سێرڤەر کار دەکات. یاری ئۆنلاین دەکرێت.`:'هیچ سێرڤەرێک نەگەیشترا. هێڵێکی تر یان Wi-Fi تاقی بکەرەوە.'};
+{const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('b');a.dir='ltr';a.textContent='ntfy.sh (HTTPS)';b.textContent='…';li.append(a,b);list.append(li);
+ const t0=Date.now(),t='zirakchess-check-'+Math.random().toString(36).slice(2),es=new EventSource('https://ntfy.sh/'+t+'/sse');let fin=false;const stop=r=>{if(fin)return;fin=true;done++;if(r)ok++;b.textContent=r?`کار دەکات · ${Date.now()-t0} ms`:'کار ناکات';es.close();end()};
+ es.addEventListener('open',e=>{if(e.data)fetch('https://ntfy.sh/'+t,{method:'POST',body:'x'}).catch(()=>stop(false))});es.onmessage=()=>stop(true);setTimeout(()=>stop(false),15000)}
 if(!window.mqtt)sum.textContent='فایلی پەیوەندی بار نەبوو.';else U.forEach(u=>{const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('b');a.dir='ltr';a.textContent=new URL(u).hostname;b.textContent='…';li.append(a,b);list.append(li);
  const t0=Date.now(),topic='zirak-chess/check/'+Math.random().toString(36).slice(2),c=mqtt.connect(u,{connectTimeout:12000,reconnectPeriod:0});let fin=false;
  const stop=r=>{if(fin)return;fin=true;done++;if(r)ok++;b.textContent=r?`کار دەکات · ${Date.now()-t0} ms`:'کار ناکات';c.end(true);end()};

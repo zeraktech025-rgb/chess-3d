@@ -464,22 +464,28 @@ async function viaClaude(n){const lobby=await window.claude.use('room');if(!lobb
   return{send(){if(S.net===n)rm.presence({chess:packet()}).catch(()=>{})},close(){rm.leave().catch(()=>{})}}}
 const script=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=()=>{e.remove();no(1)};document.head.append(e)});
 const RELAYS=window.CHESS_RELAYS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt'];
-async function viaRelay(n){if(!window.mqtt)await script('https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js').catch(()=>script('https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js'));
+const HTTPS=window.CHESS_HTTPS||'https://ntfy.sh';
+async function viaRelay(n){if(!window.mqtt)await script('https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js').catch(()=>script('https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js')).catch(()=>{});
   /* h = host, g = accepted guest (both kept by the relay, so a move waits for a friend who is away), j = someone asking to join */
-  const base='zirak-chess/v2/'+n.code+'/';let cs=[],dead=false,last=0,hid=0,met=false;
-  const got=(b,keep)=>{if(dead)return;let d;try{d=JSON.parse(b.toString())}catch(e){return}if(!d||typeof d!=='object')return;
+  const base='zirak-chess/v2/'+n.code+'/';let cs=[],dead=false,last=0,hid=0,met=false,es=null,plain=false,beats=0;
+  const got=(b,keep,https)=>{if(dead)return;let d;try{d=JSON.parse(b.toString())}catch(e){return}if(!d||typeof d!=='object')return;
     if(keep){if(n.o){if(d.u===n.o)heard(d)}else if(!n.host)say('ژوورەکە دۆزرایەوە. چاوەڕێ بە تا هاوڕێکەت پەڕەکە بکاتەوە…');return}
-    heard(d);if(n.o&&d.u===n.o){last=Date.now();status(true)}};
+    heard(d);if(n.o&&d.u===n.o){plain=!!https;last=Math.max(last,Date.now()+(https?40000:0));status(true)}};
   const put=c=>{if(c.connected)c.publish(base+(n.host?'h':n.o?'g':'j'),JSON.stringify(packet()),{retain:n.host||!!n.o})};
-  const send=()=>cs.forEach(put);
-  const make=()=>{cs.forEach(c=>c.end(true));cs=RELAYS.map(u=>{const c=window.mqtt.connect(u,{clientId:'zc'+Math.random().toString(36).slice(2,14),keepalive:15,connectTimeout:12000,reconnectPeriod:3000,clean:true});
-    c.on('connect',()=>{c.subscribe(n.host?[base+'g',base+'j']:[base+'h'],()=>put(c));if(!met){met=true;say(n.host?'ژوورەکە ئامادەیە. چاوەڕێی هاوڕێکەت دەکەین…':'بەدوای ژوورەکەدا دەگەڕێین…')}});
+  const ready=()=>{if(!met&&!dead){met=true;say(n.host?'ژوورەکە ئامادەیە. چاوەڕێی هاوڕێکەت دەکەین…':'بەدوای ژوورەکەدا دەگەڕێین…')}};
+  /* spare road for networks that block WebSockets: plain HTTPS. It has a daily limit, so it carries moves and only a rare heartbeat */
+  const room6='zirakchess2-'+n.code+'-',post=()=>{fetch(HTTPS+'/'+room6+(n.host?'h':n.o?'g':'j'),{method:'POST',body:JSON.stringify(packet())}).catch(()=>{})};
+  const listen=()=>{if(es)es.close();let t0=0;es=new EventSource(HTTPS+'/'+(n.host?room6+'g,'+room6+'j':room6+'h')+'/sse?since=20m');es.addEventListener('open',e=>{if(e.data)try{t0=JSON.parse(e.data).time}catch(x){}ready()});
+    es.onmessage=e=>{let x;try{x=JSON.parse(e.data)}catch(_){return}if(typeof x.message==='string')got(x.message,x.time<t0,true)}};
+  const relay=()=>cs.forEach(put),send=()=>{relay();post()};
+  const make=()=>{listen();cs.forEach(c=>c.end(true));cs=(window.mqtt?RELAYS:[]).map(u=>{const c=window.mqtt.connect(u,{clientId:'zc'+Math.random().toString(36).slice(2,14),keepalive:15,connectTimeout:12000,reconnectPeriod:3000,clean:true});
+    c.on('connect',()=>{c.subscribe(n.host?[base+'g',base+'j']:[base+'h'],()=>put(c));ready()});
     c.on('message',(t,b,p)=>got(b,p.retain));c.on('error',()=>{});return c})};
-  const beat=()=>{if(dead)return;send();status(Date.now()-last<14000)};
+  const beat=()=>{if(dead)return;relay();if(++beats%5===0&&(plain||!cs.some(c=>c.connected)))post();if(es&&es.readyState===2)listen();status(Date.now()-last<14000)};
   const timer=setInterval(beat,4000),slow=setTimeout(()=>{if(!dead&&!met)say('پەیوەندی بە سێرڤەرەوە نەکرا. ئینتەرنێتەکەت بپشکنە، هەر هەوڵ دەدەینەوە…')},15000);
   /* phones silently cut sockets of a page in the background (for example while the link is pasted in WhatsApp) */
   const wake=()=>{if(document.hidden)hid=Date.now();else if(hid&&Date.now()-hid>6000)make();else beat()};document.addEventListener('visibilitychange',wake);make();
-  return{send,close(){cs.forEach(c=>{if(c.connected&&(n.host||n.o))c.publish(base+(n.host?'h':'g'),'',{retain:true});c.end()});dead=true;clearInterval(timer);clearTimeout(slow);document.removeEventListener('visibilitychange',wake)}}}
+  return{send,close(){cs.forEach(c=>{if(c.connected&&(n.host||n.o))c.publish(base+(n.host?'h':'g'),'',{retain:true});c.end()});dead=true;es&&es.close();clearInterval(timer);clearTimeout(slow);document.removeEventListener('visibilitychange',wake)}}}
 $('bRank').onclick=showRank;$('xRank').onclick=()=>shut('dRank');
 $('xNet').onclick=()=>shut('dNet');$('xRes').onclick=()=>shut('dRes');
 $('yRes').onclick=()=>{shut('dRes');if(!S.net||over)return;S.net.r=S.me;S.net.k='r';over=result();link&&link.send();next();save()};
